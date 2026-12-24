@@ -32,3 +32,14 @@ Configure Prometheus to scrape that internal proxy endpoint. Do not remove API a
 All exported values are gauges representing snapshots of persisted assets, observations, inspection results and simulation records. They are not counters suitable for `rate()` calculations, real-time robot state, SLA measurements, predictive maintenance evidence or safety signals. Sample values and thresholds are illustrative. Validate retention, scrape interval, database load and access controls before any shared deployment.
 
 The dashboard does not imply that ROS 2/Nav2/Gazebo runtime navigation has been validated. The simulation-only configuration is not a safety-rated interlock.
+
+## Device pose telemetry aggregates
+
+The authenticated `/metrics` endpoint also exposes fixed-cardinality pose-stream aggregates:
+
+- `bari_pi_asset_pose_samples_total`: persisted device-authenticated pose samples.
+- `bari_pi_assets_with_pose_total`: canonical assets with at least one stored pose sample.
+- `bari_pi_asset_pose_quality_mean`: mean reported quality across persisted pose samples when samples exist.
+
+These metrics contain no asset, device, source or frame labels. They describe persisted volume and reported quality; they do not indicate localization accuracy, physical movement safety or device health.
+
