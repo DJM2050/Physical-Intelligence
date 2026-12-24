@@ -23,8 +23,8 @@ This repository is the standalone home for the Physical Intelligence platform. B
 | Scoped device identity and machine telemetry authentication | Implemented (one-time token issuance, hashed-at-rest credentials, expiry/revocation, append-only lifecycle history and exact asset/domain/site/source scope; no certificate binding or site RBAC) |
 | Canonical asset registry with site-scoped tags and parent-child hierarchy | Implemented (soft retirement, append-only lifecycle history and asset-scoped telemetry; no site-level RBAC or device identity) |
 | Asset-level digital-twin health snapshot | Implemented (bounded telemetry statistics, canonical asset identity, rules-based risk, source-time freshness and linked inspection summary) |
-| Site spatial scene and 3D pose contract | Implemented (validated site-frame XYZ/quaternion poses, frame-aware placed/unplaced classification and bounded read-only scene API; no inferred transforms or renderer) |
-| Local asset intelligence console | Implemented (read-only, paginated inventory, asset selection, children/history/recent telemetry, CSP and in-memory API key handling) |
+| Site spatial scene and 3D pose contract | Implemented (validated site-frame XYZ/quaternion poses, frame-aware placement classification, bounded read-only API and local isometric canvas viewer; no inferred transforms or mesh renderer) |
+| Local asset intelligence console | Implemented (read-only, paginated inventory, asset health/anomalies, children/history/recent telemetry, frame-aware isometric spatial scene viewer, CSP and in-memory API key handling) |
 | Domain-aware vision detection-result evaluation and inspection history | Implemented (rules evaluator + model-neutral local ONNX Runtime provider; domain-trained weights and validation remain pending) |
 | Model-neutral local ONNX inference | Implemented (ONNX Runtime optional extra; model/data licenses and domain-specific validation remain required) |
 | Offline detector evaluation and release-quality gates | Implemented (confidence-ranked one-to-one IoU matching, per-class precision/recall/F1/AP, macro/micro metrics, model hash provenance and bounded versioned CLI; configurable global/class thresholds fail closed with exit code 3; real labeled split acceptance pending) |
@@ -142,7 +142,7 @@ See [ANALYTICS.md](ANALYTICS.md) for query examples, statistics, bounds and inte
 
 Assets may include an optional `location.spatial_pose` object with a declared `frame_id`, metric XYZ position and XYZW quaternion. Quaternions must be unit length within a small rounding tolerance and are normalized on read. Coordinates are bounded and must be finite. The authenticated `GET /v1/sites/{site_id}/spatial-scene?frame_id=...` endpoint returns a bounded page of assets classified as `placed`, `unplaced`, `different_frame` or `invalid`.
 
-The endpoint only returns coordinates when the pose frame exactly matches the requested frame. It does not calculate parent-relative transforms, convert between map/odom/world frames, or interpret arbitrary location metadata. Parent-child asset hierarchy is organizational metadata, not a transform tree. Scene placement counts apply to the returned page; `total` describes the full filtered site inventory. This is a spatial data API, not yet a 3D renderer or robotics localization service.
+The endpoint only returns coordinates when the pose frame exactly matches the requested frame. It does not calculate parent-relative transforms, convert between map/odom/world frames, or interpret arbitrary location metadata. Parent-child asset hierarchy is organizational metadata, not a transform tree. Scene placement counts apply to the returned page; `total` describes the full filtered site inventory. The console draws a local isometric projection of matching-frame asset poses; it does not load meshes, provide a full 3D renderer, calculate transforms or act as a robotics localization service.
 
 ## Asset anomaly analysis
 
