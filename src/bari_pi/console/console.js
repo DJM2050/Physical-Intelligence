@@ -422,6 +422,100 @@
     }
   }
 
+  function renderSpatialScene(scene) {
+    const canvas = el("spatial-canvas");
+    const ctx = canvas.getContext("2d");
+    const assets = scene.assets || [];
+    const points = assets.filter((asset) => asset.placement_status === "placed" && asset.spatial_pose).map((asset) => {
+      const p = asset.spatial_pose.position;
+      return { asset, x: (Number(p.x) - Number(p.y)) * 0.8660254038, y: (Number(p.x) + Number(p.y)) * 0.5 - Number(p.z) };
+    });
+    if (ctx) {
+      const width = canvas.width;
+      const height = canvas.height;
+      const pad = 72;
+      ctx.clearRect(0, 0, width, height);
+      ctx.fillStyle = "#0d1829";
+      ctx.fillRect(0, 0, width, height);
+      ctx.fillStyle = "#93a7bf";
+      ctx.font = "13px system-ui";
+      ctx.fillText("FRAME: " + scene.frame_id, 22, 26);
+      if (!points.length) {
+        ctx.fillText("No placed assets in this frame", 22, 58);
+      } else {
+        const minX = Math.min(...points.map((p) => p.x));
+        const maxX = Math.max(...points.map((p) => p.x));
+        const minY = Math.min(...points.map((p) => p.y));
+        const maxY = Math.max(...points.map((p) => p.y));
+        const spanX = Math.max(1, maxX - minX);
+        const spanY = Math.max(1, maxY - minY);
+        const scale = Math.min((width - 2 * pad) / spanX, (height - 2 * pad) / spanY);
+        for (let i = 0; i <= 10; i += 1) {
+          const x = pad + (width - 2 * pad) * i / 10;
+          const y = pad + (height - 2 * pad) * i / 10;
+          ctx.strokeStyle = "#253b55";
+          ctx.lineWidth = 1;
+          ctx.beginPath(); ctx.moveTo(x, pad); ctx.lineTo(x, height - pad); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(pad, y); ctx.lineTo(width - pad, y); ctx.stroke();
+        }
+        for (const point of points) {
+          const sx = pad + (width - 2 * pad - spanX * scale) / 2 + (point.x - minX) * scale;
+          const sy = height - pad - (height - 2 * pad - spanY * scale) / 2 - (point.y - minY) * scale;
+          ctx.fillStyle = "#63d5e6";
+          ctx.beginPath(); ctx.arc(sx, sy, 7, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = "#e8eef7";
+          ctx.font = "12px system-ui";
+          ctx.fillText(point.asset.asset_tag, sx + 11, sy - 8);
+          ctx.fillStyle = "#9aabc0";
+          ctx.font = "10px system-ui";
+          const p = point.asset.spatial_pose.position;
+          ctx.fillText("XYZ " + Number(p.x).toFixed(1) + ", " + Number(p.y).toFixed(1) + ", " + Number(p.z).toFixed(1) + " m", sx + 11, sy + 9);
+        }
+      }
+    }
+    el("spatial-status").textContent = points.length + " placed · " + assets.length + " returned";
+    el("spatial-status").className = "status-pill" + (points.length ? " active" : "");
+    el("spatial-summary").textContent = scene.total + " assets in site · " + scene.placed_count + " placed in frame · " + scene.unplaced_count + " unplaced · " + scene.different_frame_count + " in other frames · " + scene.invalid_pose_count + " invalid poses.";
+    const list = el("spatial-assets");
+    list.replaceChildren();
+    if (!assets.length) { list.append(cell("No assets in this site match the current lifecycle filter.")); return; }
+    for (const asset of assets) {
+      const item = document.createElement("div"); item.className = "spatial-asset-item";
+      const details = document.createElement("div");
+      const name = document.createElement("strong"); name.textContent = asset.name;
+      const meta = document.createElement("small"); meta.textContent = asset.asset_tag + " · " + asset.placement_status + (asset.declared_frame_id ? " · " + asset.declared_frame_id : "");
+      details.append(name, meta);
+      const state = document.createElement("span"); state.className = "spatial-placement " + asset.placement_status; state.textContent = asset.placement_status.replace("_", " ");
+      item.append(details, state); list.append(item);
+    }
+  }
+
+  async function loadSpatialScene() {
+    if (!apiKey) return;
+    const siteInput = el("spatial-site");
+    const siteId = siteInput.value.trim() || (inventory[0] ? inventory[0].site_id : "");
+    const frameId = el("spatial-frame").value.trim();
+    if (!siteId || !frameId) { el("spatial-status").textContent = "Site and frame required"; return; }
+    siteInput.value = siteId;
+    const requestId = ++spatialRequest;
+    const params = new URLSearchParams({
+      frame_id: frameId,
+      include_retired: el("status-filter").value === "retired" ? "true" : "false",
+      limit: "500",
+      offset: "0",
+    });
+    el("spatial-status").textContent = "Loading…";
+    try {
+      const scene = await api("/v1/sites/" + encodeURIComponent(siteId) + "/spatial-scene?" + params.toString());
+      if (requestId !== spatialRequest) return;
+      renderSpatialScene(scene);
+    } catch (error) {
+      if (requestId !== spatialRequest) return;
+      el("spatial-status").textContent = "Scene unavailable";
+      el("spatial-summary").textContent = error.message || "Unable to load spatial scene.";
+      el("spatial-assets").replaceChildren(cell("Spatial scene request failed."));
+    }
+  }
   async function refresh() {
     if (!apiKey) return;
     try {
