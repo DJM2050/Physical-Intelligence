@@ -1322,12 +1322,19 @@ def create_app(
         counts = {"placed": 0, "unplaced": 0, "different_frame": 0, "invalid": 0}
         for row in rows:
             pose = None
+            geometry = None
             declared_frame_id = None
             try:
                 location = json.loads(row.location_json)
                 if not isinstance(location, dict):
                     raise ValueError("stored location is not an object")
                 parsed_pose = parse_spatial_pose(location)
+                parsed_geometry = parse_spatial_geometry(location)
+                geometry = (
+                    SpatialGeometryOut(**parsed_geometry.as_dict())
+                    if parsed_geometry is not None
+                    else None
+                )
                 if parsed_pose is None:
                     placement_status = "unplaced"
                 else:
@@ -1358,6 +1365,7 @@ def create_app(
                 placement_status=placement_status,
                 declared_frame_id=declared_frame_id,
                 spatial_pose=pose,
+                spatial_geometry=geometry,
             ))
 
         return SpatialSceneOut(
