@@ -170,6 +170,7 @@ class SpatialGeometryOut(BaseModel):
 class AssetPoseSampleOut(BaseModel):
     event_id: str
     asset_id: str
+    credential_id: str
     device_id: str
     site_id: str
     domain: str
@@ -1073,6 +1074,7 @@ def _asset_pose_out(row: AssetPoseSampleRow) -> AssetPoseSampleOut:
     return AssetPoseSampleOut(
         event_id=row.event_id,
         asset_id=row.asset_id,
+        credential_id=row.credential_id,
         device_id=row.device_id,
         site_id=row.site_id,
         domain=row.domain,
@@ -1150,6 +1152,7 @@ def _device_pose_payload_matches(
             return False
         return bool(
             row.asset_id == credential.asset_id
+            and row.credential_id == credential.credential_id
             and row.device_id == credential.device_id
             and row.site_id == credential.site_id
             and row.domain == credential.domain
@@ -2767,6 +2770,7 @@ def create_app(
         row = AssetPoseSampleRow(
             event_id=payload.event_id,
             asset_id=credential.asset_id,
+            credential_id=credential.credential_id,
             device_id=credential.device_id,
             site_id=credential.site_id,
             domain=credential.domain,
