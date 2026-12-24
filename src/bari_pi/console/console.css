@@ -124,3 +124,25 @@ td small { margin-top: 3px; color: #8699b0; font-size: 9px; }
 footer { display: flex; justify-content: space-between; gap: 10px; padding: 18px clamp(18px, 4vw, 56px); border-top: 1px solid var(--line); color: #73859b; font-size: 9px; letter-spacing: .04em; }
 @media (max-width: 980px) { .workspace { grid-template-columns: 1fr; } }
 @media (max-width: 700px) { .related-grid { grid-template-columns: 1fr; } .summary-grid { grid-template-columns: repeat(2, 1fr); } .intro { align-items: start; flex-direction: column; } .snapshot-meta { text-align: left; } .topbar-right { gap: 6px; } .readonly-pill { display: none; } .connect-controls { flex-wrap: wrap; } .connect-controls input { flex-basis: 100%; } .metric-grid { grid-template-columns: 1fr; } footer { flex-direction: column; } }
+
+
+.spatial-panel { margin-top: 16px; }
+.spatial-intro { margin: -4px 0 14px; font-size: 12px; line-height: 1.5; }
+.spatial-controls { align-items: end; }
+.spatial-controls input { flex: 1 1 180px; min-width: 140px; }
+.spatial-summary { margin: 8px 0 12px; color: var(--muted); font-size: 11px; }
+.spatial-viewport { width: 100%; overflow: hidden; border: 1px solid var(--line); border-radius: 10px; background: #0d1829; }
+#spatial-canvas { display: block; width: 100%; height: auto; min-height: 180px; }
+.spatial-assets { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
+.spatial-asset-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; padding: 9px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel-2); }
+.spatial-asset-item strong, .spatial-asset-item small { display: block; overflow-wrap: anywhere; }
+.spatial-asset-item strong { font-size: 10px; }
+.spatial-asset-item small { margin-top: 3px; color: var(--muted); font-size: 9px; }
+.spatial-placement { flex: 0 0 auto; border: 1px solid var(--line); border-radius: 100px; padding: 4px 7px; color: var(--muted); font-size: 9px; text-transform: uppercase; }
+.spatial-placement.placed { color: var(--green); border-color: #286b58; }
+.spatial-placement.different_frame { color: var(--amber); border-color: #83602d; }
+.spatial-placement.invalid { color: var(--red); border-color: #87444b; }
+@media (max-width: 680px) {
+  .spatial-assets { grid-template-columns: 1fr; }
+  .spatial-controls input { flex-basis: 100%; }
+}
