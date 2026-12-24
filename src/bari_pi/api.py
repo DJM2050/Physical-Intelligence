@@ -1791,6 +1791,90 @@ def create_app(
             "token_disclosure": "shown_once",
         }
 
+    @app.get(
+        "/v1/device-credentials",
+        dependencies=[Depends(require_api_key)],
+    )
+    def list_device_credentials(
+        device_id: str | None = Query(default=None, min_length=1, max_length=128),
+        site_id: str | None = Query(default=None, min_length=1, max_length=128),
+        asset_id: str | None = Query(default=None, min_length=36, max_length=36),
+        status_filter: str | None = Query(
+            default=None,
+            alias="status",
+            pattern="^(active|revoked|expired)$",
+        ),
+        limit: int = Query(default=50, ge=1, le=200),
+        offset: int = Query(default=0, ge=0, le=100000),
+        session: Session = Depends(session_dependency),
+    ):
+        """List credential metadata only; secrets and token digests are never returned."""
+        filters = []
+        if device_id is not None:
+            filters.append(DeviceCredentialRow.device_id == device_id)
+        if site_id is not None:
+            filters.append(DeviceCredentialRow.site_id == site_id)
+        if asset_id is not None:
+            try:
+                asset_id = str(uuid.UUID(asset_id))
+            except ValueError as exc:
+                raise HTTPException(status_code=422, detail="asset_id must be a UUID") from exc
+            filters.append(DeviceCredentialRow.asset_id == asset_id)
+
+        now = _utc_now()
+        now_iso = now.isoformat()
+        if status_filter == "active":
+            filters.extend([
+                DeviceCredentialRow.revoked_at.is_(None),
+                DeviceCredentialRow.expires_at > now_iso,
+            ])
+        elif status_filter == "expired":
+            filters.extend([
+                DeviceCredentialRow.revoked_at.is_(None),
+                DeviceCredentialRow.expires_at <= now_iso,
+            ])
+        elif status_filter == "revoked":
+            filters.append(DeviceCredentialRow.revoked_at.is_not(None))
+
+        total = session.scalar(
+            select(func.count()).select_from(DeviceCredentialRow).where(*filters)
+        ) or 0
+        rows = list(session.scalars(
+            select(DeviceCredentialRow)
+            .where(*filters)
+            .order_by(DeviceCredentialRow.created_at.desc(), DeviceCredentialRow.credential_id)
+            .limit(limit)
+            .offset(offset)
+        ))
+        credentials = []
+        for row in rows:
+            if row.revoked_at is not None:
+                state = "revoked"
+            elif row.expires_at <= now_iso:
+                state = "expired"
+            else:
+                state = "active"
+            credentials.append({
+                "credential_id": row.credential_id,
+                "device_id": row.device_id,
+                "site_id": row.site_id,
+                "domain": row.domain,
+                "source_id": row.source_id,
+                "asset_id": row.asset_id,
+                "created_at": row.created_at,
+                "expires_at": row.expires_at,
+                "revoked_at": row.revoked_at,
+                "last_used_at": row.last_used_at,
+                "status": state,
+            })
+        return {
+            "generated_at": now_iso,
+            "total": total,
+            "limit": limit,
+            "offset": offset,
+            "credentials": credentials,
+        }
+
     @app.post(
         "/v1/device-credentials/{credential_id}/rotate",
         dependencies=[Depends(require_api_key)],
