@@ -4241,6 +4241,14 @@ def create_app(
             .where(Ros2MissionRow.simulation_only.is_(True))
             .group_by(Ros2MissionRow.status)
         ).all()
+        pose_stats = session.execute(
+            select(
+                func.count(AssetPoseSampleRow.event_id),
+                func.count(func.distinct(AssetPoseSampleRow.asset_id)),
+                func.avg(AssetPoseSampleRow.quality),
+            )
+        ).one()
+        pose_sample_count, pose_asset_count, pose_mean_quality = pose_stats
         telemetry_stats = session.execute(
             select(
                 func.count(Nav2MissionTelemetryRow.telemetry_id),
@@ -4329,6 +4337,20 @@ def create_app(
             lines.append(f'bari_pi_simulated_missions_by_status{{status="{status_name}"}} {status_counts.pop(status_name, 0)}')
         other_count = sum(status_counts.values())
         lines.append(f'bari_pi_simulated_missions_by_status{{status="other"}} {other_count}')
+        lines.extend([
+            "# HELP bari_pi_asset_pose_samples_total Persisted device-authenticated spatial pose samples.",
+            "# TYPE bari_pi_asset_pose_samples_total gauge",
+            f"bari_pi_asset_pose_samples_total {pose_sample_count or 0}",
+            "# HELP bari_pi_assets_with_pose_total Canonical assets with at least one persisted device pose sample.",
+            "# TYPE bari_pi_assets_with_pose_total gauge",
+            f"bari_pi_assets_with_pose_total {pose_asset_count or 0}",
+        ])
+        if pose_mean_quality is not None:
+            lines.extend([
+                "# HELP bari_pi_asset_pose_quality_mean Mean quality value across persisted pose samples.",
+                "# TYPE bari_pi_asset_pose_quality_mean gauge",
+                f"bari_pi_asset_pose_quality_mean {float(pose_mean_quality):.12g}",
+            ])
         lines.extend([
             "# HELP bari_pi_nav2_telemetry_samples_total Persisted Nav2 telemetry samples for simulation missions.",
             "# TYPE bari_pi_nav2_telemetry_samples_total gauge",
