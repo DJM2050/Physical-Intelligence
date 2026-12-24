@@ -127,6 +127,7 @@ class MQTTObservationGateway:
         topic_prefix: str = "bari/v1/observations",
         max_payload_bytes: int = 16_384,
         deduplication_capacity: int = 10_000,
+        require_asset_id: bool = False,
     ):
         if not callable(sink):
             raise ValueError("sink must be callable")
@@ -136,6 +137,9 @@ class MQTTObservationGateway:
             raise ValueError("max_payload_bytes must be at least 256")
         if deduplication_capacity < 1:
             raise ValueError("deduplication_capacity must be positive")
+        if not isinstance(require_asset_id, bool):
+            raise ValueError("require_asset_id must be boolean")
+        self.require_asset_id = require_asset_id
         self.sink = sink
         self.topic_prefix = topic_prefix.rstrip("/")
         self.max_payload_bytes = max_payload_bytes
@@ -227,6 +231,8 @@ class MQTTObservationGateway:
             event.validate()
         except (AttributeError, ValueError) as exc:
             raise MQTTContractError(str(exc)) from exc
+        if self.require_asset_id and event.asset_id is None:
+            raise MQTTContractError("asset_id is required for device-scoped MQTT ingestion")
         if event.domain != topic_domain or event.source_id != topic_source:
             raise MQTTContractError("topic domain/source_id must match the payload")
         return event
