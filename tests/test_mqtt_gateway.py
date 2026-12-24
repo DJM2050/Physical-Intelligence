@@ -31,6 +31,14 @@ class MQTTObservationGatewayTests(unittest.TestCase):
         }
         self.topic = "bari/v1/observations/telecom/site-01"
 
+    def test_device_scoped_gateway_rejects_observation_without_canonical_asset(self):
+        gateway = MQTTObservationGateway(self.accepted.append, require_asset_id=True)
+        payload = dict(self.payload)
+        payload.pop("asset_id")
+        with self.assertRaises(MQTTContractError):
+            gateway.parse(self.topic, json.dumps(payload))
+        self.assertEqual(self.accepted, [])
+
     def test_valid_event_maps_to_shared_observation_contract(self):
         event = self.gateway.ingest(self.topic, json.dumps(self.payload))
         self.assertEqual(event.domain, Domain.TELECOM)
