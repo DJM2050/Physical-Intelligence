@@ -233,6 +233,7 @@ class SpatialSceneAssetOut(BaseModel):
     spatial_geometry: SpatialGeometryOut | None
     pose_source: Literal["telemetry", "asset_location", "none"]
     pose_observed_at: datetime | None
+    pose_quality: float | None
 
 
 class SpatialSceneOut(BaseModel):
@@ -1182,7 +1183,7 @@ def create_app(
 
     app = FastAPI(
         title="BARI Physical Intelligence API",
-        version="0.22.0",
+        version="0.23.0",
         description="Governed observation, decision and simulation API. No physical actuation.",
     )
     app.state.engine = engine
@@ -1494,6 +1495,7 @@ def create_app(
             declared_frame_id = None
             pose_source = "none"
             pose_observed_at = None
+            pose_quality = None
             try:
                 location = json.loads(row.location_json)
                 if not isinstance(location, dict):
@@ -1509,6 +1511,7 @@ def create_app(
                 if latest_pose is not None:
                     pose_source = "telemetry"
                     pose_observed_at = datetime.fromisoformat(latest_pose.observed_at)
+                    pose_quality = latest_pose.quality
                     declared_frame_id = latest_pose.frame_id
                     if latest_pose.frame_id == normalized_frame:
                         placement_status = "placed"
@@ -1543,6 +1546,7 @@ def create_app(
                 placement_status = "invalid"
                 pose_source = "none"
                 pose_observed_at = None
+                pose_quality = None
 
             counts[placement_status] += 1
             assets.append(SpatialSceneAssetOut(
@@ -1560,6 +1564,7 @@ def create_app(
                 spatial_geometry=geometry,
                 pose_source=pose_source,
                 pose_observed_at=pose_observed_at,
+                pose_quality=pose_quality,
             ))
 
         return SpatialSceneOut(
