@@ -80,7 +80,7 @@ jobs:
           BARI_PI_DATABASE_URL: sqlite:///./migration-check.db
         run: |
           alembic upgrade head
-          python -c "from sqlalchemy import create_engine, inspect; names=set(inspect(create_engine('sqlite:///./migration-check.db')).get_table_names()); required={'assets','asset_change_events','device_credentials','device_credential_events','observations','decision_audit','simulated_executions','robot_missions','inspection_runs','ros2_simulated_missions','nav2_mission_telemetry','alembic_version'}; assert required <= names, names"
+          python -c "from sqlalchemy import create_engine, inspect; names=set(inspect(create_engine('sqlite:///./migration-check.db')).get_table_names()); required={'assets','asset_change_events','device_credentials','device_credential_events','asset_pose_samples','observations','decision_audit','simulated_executions','robot_missions','inspection_runs','ros2_simulated_missions','nav2_mission_telemetry','alembic_version'}; assert required <= names, names"
           rm -f migration-check.db
       - name: Validate Docker Compose configuration
         run: |
