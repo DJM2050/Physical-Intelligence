@@ -83,6 +83,20 @@ def _load_mappings(path_value: str) -> list[OpcUaNodeMapping]:
     return mappings
 
 
+def _validate_device_token_mappings(mappings: list[OpcUaNodeMapping]) -> None:
+    """Fail closed unless device-token mappings share one canonical asset scope."""
+    if not mappings or any(mapping.asset_id is None for mapping in mappings):
+        raise RuntimeError("device-token mode requires asset_id on every OPC UA node mapping")
+    scopes = {
+        (mapping.asset_id, mapping.domain, mapping.source_id)
+        for mapping in mappings
+    }
+    if len(scopes) != 1:
+        raise RuntimeError(
+            "device-token mode requires all OPC UA mappings to share one asset, domain and source_id"
+        )
+
+
 async def _serve(stop: asyncio.Event) -> None:
     logger = logging.getLogger("bari_pi.edge_opcua_runner")
     endpoint = _required("BARI_PI_OPCUA_ENDPOINT")
@@ -99,9 +113,16 @@ async def _serve(stop: asyncio.Event) -> None:
     max_events = _integer("BARI_PI_OPCUA_OUTBOX_MAX_EVENTS", 100_000, 1, 1_000_000)
     batch_size = _integer("BARI_PI_OPCUA_FLUSH_BATCH_SIZE", 10, 1, 10)
     max_attempts = _integer("BARI_PI_OPCUA_FLUSH_MAX_ATTEMPTS", 8, 1, 20)
+    api_key = os.getenv("BARI_PI_API_KEY", "").strip() or None
+    device_token = os.getenv("BARI_PI_DEVICE_TOKEN", "").strip() or None
+    if bool(api_key) == bool(device_token):
+        raise RuntimeError("configure exactly one of BARI_PI_API_KEY or BARI_PI_DEVICE_TOKEN")
+    if device_token:
+        _validate_device_token_mappings(mappings)
     api_sink = HttpObservationSink(
         base_url=_required("BARI_PI_API_BASE_URL"),
-        api_key=_required("BARI_PI_API_KEY"),
+        api_key=api_key,
+        device_token=device_token,
         timeout_seconds=_float("BARI_PI_API_TIMEOUT_SECONDS", 5.0, 1.0, 10.0),
     )
     outbox_path = _required("BARI_PI_OPCUA_OUTBOX_PATH")

@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 
 from bari_pi.api import create_app
-from bari_pi.db import DeviceCredentialEventRow, DeviceCredentialRow, ObservationRow
+from bari_pi.db import AssetRow, DeviceCredentialEventRow, DeviceCredentialRow, ObservationRow
 
 
 class DeviceIdentityApiTests(unittest.TestCase):
@@ -220,6 +220,165 @@ class DeviceIdentityApiTests(unittest.TestCase):
             ids = {row.event_id for row in session.scalars(select(ObservationRow)).all()}
         self.assertNotIn("batch-atomic-valid", ids)
         self.assertNotIn("batch-atomic-invalid", ids)
+
+    def test_admin_credential_inventory_filters_status_and_never_exposes_secrets(self):
+        issued = self.issue().json()
+        rotated = self.client.post(
+            f"/v1/device-credentials/{issued['credential_id']}/rotate",
+            headers=self.admin,
+            json={"expires_at": (datetime.now(timezone.utc) + timedelta(days=30)).isoformat()},
+        )
+        self.assertEqual(rotated.status_code, 200, rotated.text)
+        replacement = rotated.json()
+
+        all_items = self.client.get("/v1/device-credentials", headers=self.admin)
+        self.assertEqual(all_items.status_code, 200, all_items.text)
+        self.assertEqual(all_items.json()["total"], 2)
+        self.assertEqual(
+            {item["status"] for item in all_items.json()["credentials"]},
+            {"active", "revoked"},
+        )
+        self.assertEqual(
+            {item["device_id"] for item in all_items.json()["credentials"]},
+            {"edge-gateway-01"},
+        )
+        self.assertNotIn("token_sha256", all_items.text)
+        self.assertNotIn("device_token", all_items.text)
+        self.assertNotIn(issued["device_token"], all_items.text)
+        self.assertNotIn(replacement["device_token"], all_items.text)
+
+        active = self.client.get(
+            "/v1/device-credentials?status=active&site_id=site-device-01",
+            headers=self.admin,
+        )
+        self.assertEqual(active.status_code, 200, active.text)
+        self.assertEqual([item["credential_id"] for item in active.json()["credentials"]], [replacement["credential_id"]])
+
+        revoked = self.client.get(
+            "/v1/device-credentials?status=revoked&device_id=edge-gateway-01",
+            headers=self.admin,
+        )
+        self.assertEqual(revoked.status_code, 200, revoked.text)
+        self.assertEqual([item["credential_id"] for item in revoked.json()["credentials"]], [issued["credential_id"]])
+
+        with self.app.state.session_factory() as session:
+            row = session.get(DeviceCredentialRow, replacement["credential_id"])
+            row.expires_at = (datetime.now(timezone.utc) - timedelta(seconds=1)).isoformat()
+            session.commit()
+        expired = self.client.get(
+            "/v1/device-credentials?status=expired",
+            headers=self.admin,
+        )
+        self.assertEqual(expired.status_code, 200, expired.text)
+        self.assertEqual([item["credential_id"] for item in expired.json()["credentials"]], [replacement["credential_id"]])
+
+        unauthorized = self.client.get("/v1/device-credentials")
+        self.assertEqual(unauthorized.status_code, 401)
+        oversized = self.client.get("/v1/device-credentials?limit=201", headers=self.admin)
+        self.assertEqual(oversized.status_code, 422)
+        malformed_asset = self.client.get(
+            "/v1/device-credentials?asset_id=not-a-uuid",
+            headers=self.admin,
+        )
+        self.assertEqual(malformed_asset.status_code, 422)
+
+    def test_rotation_revokes_old_token_and_preserves_exact_scope(self):
+        issued = self.issue()
+        old = issued.json()
+        old_token = old["device_token"]
+
+        rotated = self.client.post(
+            f"/v1/device-credentials/{old['credential_id']}/rotate",
+            headers=self.admin,
+            json={"expires_at": (datetime.now(timezone.utc) + timedelta(days=30)).isoformat()},
+        )
+        self.assertEqual(rotated.status_code, 200, rotated.text)
+        replacement = rotated.json()
+        self.assertEqual(replacement["previous_credential_id"], old["credential_id"])
+        self.assertEqual(replacement["device_id"], old["device_id"])
+        self.assertEqual(replacement["site_id"], old["site_id"])
+        self.assertEqual(replacement["domain"], old["domain"])
+        self.assertEqual(replacement["source_id"], old["source_id"])
+        self.assertEqual(replacement["asset_id"], old["asset_id"])
+        self.assertEqual(replacement["token_disclosure"], "shown_once")
+        self.assertEqual(rotated.text.count(replacement["device_token"]), 1)
+
+        old_write = self.client.post(
+            "/v1/device-observations",
+            headers={"X-Device-Token": old_token},
+            json=self.observation(event_id="old-token-after-rotation"),
+        )
+        self.assertEqual(old_write.status_code, 401)
+
+        new_write = self.client.post(
+            "/v1/device-observations",
+            headers={"X-Device-Token": replacement["device_token"]},
+            json=self.observation(event_id="new-token-after-rotation"),
+        )
+        self.assertEqual(new_write.status_code, 201, new_write.text)
+
+        old_history = self.client.get(
+            f"/v1/device-credentials/{old['credential_id']}/history",
+            headers=self.admin,
+        )
+        new_history = self.client.get(
+            f"/v1/device-credentials/{replacement['credential_id']}/history",
+            headers=self.admin,
+        )
+        self.assertEqual([event["event_type"] for event in old_history.json()], ["issued", "revoked"])
+        self.assertEqual(old_history.json()[-1]["details"]["reason"], "rotated")
+        self.assertEqual(
+            old_history.json()[-1]["details"]["replacement_credential_id"],
+            replacement["credential_id"],
+        )
+        self.assertEqual([event["event_type"] for event in new_history.json()], ["issued"])
+        self.assertEqual(new_history.json()[0]["details"]["rotation_of"], old["credential_id"])
+        self.assertNotIn(old_token, old_history.text)
+        self.assertNotIn(replacement["device_token"], new_history.text)
+
+    def test_rotation_requires_admin_valid_expiry_and_unrevoked_credential(self):
+        issued = self.issue().json()
+        endpoint = f"/v1/device-credentials/{issued['credential_id']}/rotate"
+        payload = {"expires_at": (datetime.now(timezone.utc) + timedelta(days=2)).isoformat()}
+
+        unauthenticated = self.client.post(endpoint, json=payload)
+        self.assertEqual(unauthenticated.status_code, 401)
+
+        invalid_expiry = self.client.post(
+            endpoint,
+            headers=self.admin,
+            json={"expires_at": (datetime.now(timezone.utc) - timedelta(seconds=1)).isoformat()},
+        )
+        self.assertEqual(invalid_expiry.status_code, 422)
+
+        rotated = self.client.post(endpoint, headers=self.admin, json=payload)
+        self.assertEqual(rotated.status_code, 200, rotated.text)
+        already_rotated = self.client.post(endpoint, headers=self.admin, json=payload)
+        self.assertEqual(already_rotated.status_code, 409)
+
+        unknown = self.client.post(
+            f"/v1/device-credentials/{'00000000-0000-0000-0000-000000000001'}/rotate",
+            headers=self.admin,
+            json=payload,
+        )
+        self.assertEqual(unknown.status_code, 404)
+
+    def test_rotation_is_blocked_when_canonical_asset_is_inactive(self):
+        issued = self.issue().json()
+        with self.app.state.session_factory() as session:
+            asset = session.get(AssetRow, self.asset_id)
+            asset.status = "retired"
+            session.commit()
+
+        response = self.client.post(
+            f"/v1/device-credentials/{issued['credential_id']}/rotate",
+            headers=self.admin,
+            json={"expires_at": (datetime.now(timezone.utc) + timedelta(days=5)).isoformat()},
+        )
+        self.assertEqual(response.status_code, 409)
+        with self.app.state.session_factory() as session:
+            credential = session.get(DeviceCredentialRow, issued["credential_id"])
+            self.assertIsNone(credential.revoked_at)
 
     def test_expired_credential_is_rejected_after_issuance(self):
         issued = self.issue()

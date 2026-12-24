@@ -13,6 +13,7 @@ import ssl
 import threading
 from typing import Any
 
+from .core import Domain
 from .mqtt_gateway import MQTTObservationGateway
 from .outbox import DurableObservationOutbox
 
@@ -31,6 +32,22 @@ class MQTTSubscriberSnapshot:
 
 class PahoMQTTEdgeSubscriber:
     """TLS-only Paho subscriber; messages are persisted before QoS ack."""
+
+    @staticmethod
+    def _validate_topic_filter(topic_filter: str) -> None:
+        if not isinstance(topic_filter, str) or not topic_filter.strip():
+            raise ValueError("topic_filter must be a non-empty BARI observation topic filter")
+        parts = topic_filter.split("/")
+        if len(parts) != 5 or parts[:3] != ["bari", "v1", "observations"]:
+            raise ValueError("topic_filter must be bari/v1/observations/{domain|+}/{source_id|+}")
+        if any("#" in part for part in parts):
+            raise ValueError("multi-level MQTT wildcards are not supported")
+        domain = parts[3]
+        if domain != "+" and domain not in {item.value for item in Domain}:
+            raise ValueError("topic_filter domain must be a supported domain or +")
+        source_id = parts[4]
+        if not source_id or len(source_id) > 128 or (source_id != "+" and "+" in source_id):
+            raise ValueError("topic_filter source_id must be a single source ID or +")
 
     def __init__(
         self,
@@ -57,8 +74,9 @@ class PahoMQTTEdgeSubscriber:
             raise ValueError("port must be an integer between 1 and 65535")
         if not isinstance(client_id, str) or not client_id.strip() or len(client_id) > 128:
             raise ValueError("client_id must be a unique non-empty value up to 128 characters")
-        if topic_filter != "bari/v1/observations/+/+" or isinstance(qos, bool) or not isinstance(qos, int) or qos not in {1, 2}:
-            raise ValueError("topic_filter must match the BARI observation contract and QoS must be 1 or 2")
+        self._validate_topic_filter(topic_filter)
+        if isinstance(qos, bool) or not isinstance(qos, int) or qos not in {1, 2}:
+            raise ValueError("QoS must be 1 or 2")
         if isinstance(keepalive, bool) or not isinstance(keepalive, int) or not 10 <= keepalive <= 3600:
             raise ValueError("keepalive must be between 10 and 3600 seconds")
         if not isinstance(outbox, DurableObservationOutbox):

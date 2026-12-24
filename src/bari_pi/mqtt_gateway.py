@@ -27,13 +27,21 @@ class DuplicateEventError(MQTTContractError):
 
 
 class HttpObservationSink:
-    """Forward normalized observations to the BARI PI API using API-key auth.
+    """Forward normalized observations with admin-key or scoped device-token auth.
 
-    HTTPS is required except for explicit loopback development URLs. The key is
-    sent in a header and is never embedded in the URL or request body.
+    HTTPS is required except for explicit loopback development URLs. Exactly one
+    credential is sent in an HTTP header, never in the URL or request body.
+    Device-token mode requires a canonical asset UUID and uses the scoped API route.
     """
 
-    def __init__(self, base_url: str, api_key: str, timeout_seconds: float = 5.0):
+    def __init__(
+        self,
+        base_url: str,
+        api_key: str | None = None,
+        timeout_seconds: float = 5.0,
+        *,
+        device_token: str | None = None,
+    ):
         parts = urlsplit(base_url)
         if parts.scheme not in {"https", "http"} or not parts.netloc:
             raise ValueError("base_url must be an absolute HTTP(S) URL")
@@ -42,16 +50,27 @@ class HttpObservationSink:
         loopback = parts.hostname in {"localhost", "127.0.0.1", "::1"}
         if parts.scheme != "https" and not loopback:
             raise ValueError("HTTPS is required except for loopback development")
-        if not api_key.strip():
-            raise ValueError("api_key is required")
+        has_api_key = isinstance(api_key, str) and bool(api_key.strip())
+        has_device_token = isinstance(device_token, str) and bool(device_token.strip())
+        if has_api_key == has_device_token:
+            raise ValueError("configure exactly one of api_key or device_token")
         if not math.isfinite(timeout_seconds) or timeout_seconds <= 0:
             raise ValueError("timeout_seconds must be a positive finite number")
-        self.endpoint = base_url.rstrip("/") + "/v1/observations"
-        self.api_key = api_key
+        self.device_scoped = has_device_token
+        self.endpoint = base_url.rstrip("/") + (
+            "/v1/device-observations" if self.device_scoped else "/v1/observations"
+        )
+        self.auth_header = (
+            {"X-Device-Token": device_token}
+            if self.device_scoped
+            else {"X-API-Key": api_key}
+        )
         self.timeout_seconds = timeout_seconds
 
     def __call__(self, observation: Observation) -> None:
         observation.validate()
+        if self.device_scoped and observation.asset_id is None:
+            raise ValueError("device-scoped forwarding requires a canonical asset_id")
         payload = {
             "event_id": observation.event_id,
             "domain": observation.domain.value,
@@ -70,7 +89,7 @@ class HttpObservationSink:
             headers={
                 "Content-Type": "application/json",
                 "Accept": "application/json",
-                "X-API-Key": self.api_key,
+                **self.auth_header,
             },
             method="POST",
         )
@@ -108,6 +127,7 @@ class MQTTObservationGateway:
         topic_prefix: str = "bari/v1/observations",
         max_payload_bytes: int = 16_384,
         deduplication_capacity: int = 10_000,
+        require_asset_id: bool = False,
     ):
         if not callable(sink):
             raise ValueError("sink must be callable")
@@ -117,6 +137,9 @@ class MQTTObservationGateway:
             raise ValueError("max_payload_bytes must be at least 256")
         if deduplication_capacity < 1:
             raise ValueError("deduplication_capacity must be positive")
+        if not isinstance(require_asset_id, bool):
+            raise ValueError("require_asset_id must be boolean")
+        self.require_asset_id = require_asset_id
         self.sink = sink
         self.topic_prefix = topic_prefix.rstrip("/")
         self.max_payload_bytes = max_payload_bytes
@@ -208,6 +231,8 @@ class MQTTObservationGateway:
             event.validate()
         except (AttributeError, ValueError) as exc:
             raise MQTTContractError(str(exc)) from exc
+        if self.require_asset_id and event.asset_id is None:
+            raise MQTTContractError("asset_id is required for device-scoped MQTT ingestion")
         if event.domain != topic_domain or event.source_id != topic_source:
             raise MQTTContractError("topic domain/source_id must match the payload")
         return event

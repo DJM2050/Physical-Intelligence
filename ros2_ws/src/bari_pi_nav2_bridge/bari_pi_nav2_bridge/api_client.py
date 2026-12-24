@@ -100,3 +100,57 @@ class BARIAPIClient:
             "GET",
             f"/v1/ros2/simulated-missions/{mission_id}/telemetry?" + urlencode({"limit": str(limit)}),
         )
+
+
+class BARIAPIDevicePoseClient:
+    """Send pose samples with one asset-scoped device token.
+
+    This client is intentionally separate from BARIAPIClient: the mission
+    worker keeps its administrative API key for queue/status operations, while
+    pose ingestion uses only the robot asset's X-Device-Token credential.
+    """
+
+    def __init__(self, base_url: str, device_token: str, timeout_seconds: float = 5.0):
+        parts = urlsplit(base_url)
+        if parts.scheme not in {"http", "https"} or not parts.netloc:
+            raise ValueError("base_url must be an absolute HTTP(S) URL")
+        if parts.username or parts.password or parts.query or parts.fragment:
+            raise ValueError("base_url cannot contain credentials, query or fragment")
+        loopback = parts.hostname in {"localhost", "127.0.0.1", "::1"}
+        if parts.scheme != "https" and not loopback:
+            raise ValueError("HTTPS is required except for loopback simulation development")
+        if not isinstance(device_token, str) or not device_token.strip():
+            raise ValueError("device_token is required")
+        if not math.isfinite(timeout_seconds) or timeout_seconds <= 0:
+            raise ValueError("timeout_seconds must be positive and finite")
+        self.base_url = base_url.rstrip("/")
+        self.device_token = device_token
+        self.timeout_seconds = timeout_seconds
+
+    def record_pose(self, payload: dict):
+        body = json.dumps(payload, separators=(",", ":")).encode("utf-8")
+        request = Request(
+            self.base_url + "/v1/device-poses",
+            data=body,
+            headers={
+                "Accept": "application/json",
+                "Content-Type": "application/json",
+                "X-Device-Token": self.device_token,
+            },
+            method="POST",
+        )
+        try:
+            with urlopen(request, timeout=self.timeout_seconds) as response:
+                raw = response.read(1_048_577)
+                if len(raw) > 1_048_576:
+                    raise BARIAPIError("BARI PI pose API response exceeded the 1 MiB limit")
+                if not raw:
+                    return {}
+                try:
+                    return json.loads(raw.decode("utf-8"))
+                except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+                    raise BARIAPIError("BARI PI pose API returned invalid JSON") from exc
+        except HTTPError as exc:
+            raise BARIAPIError(f"BARI PI pose API returned HTTP {exc.code}", exc.code) from exc
+        except URLError as exc:
+            raise BARIAPIError("BARI PI pose API is unavailable") from exc

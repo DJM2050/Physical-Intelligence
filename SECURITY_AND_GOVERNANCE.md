@@ -74,3 +74,11 @@ These controls protect a reference implementation; they are not a complete enter
 Emergency stops, safety PLCs, certified motion controllers, protected zones and hardware interlocks must remain independent from AI, API, network and cloud availability.
 
 This document defines prototype controls and a target baseline, not a claim of completed certification or deployed enterprise controls.
+
+## Asset-scoped pose telemetry credentials
+
+The ROS 2/Nav2 simulation worker may use two separate credentials: the administrative API key for mission queue/claim/status operations and a dedicated `BARI_PI_DEVICE_POSE_TOKEN` for the robot asset's pose endpoint. Do not reuse an administrative API key as a device token or a device token across multiple robot assets.
+
+Provision the device token through the management API and deliver it through the approved simulation-host secret manager or protected service environment. Never commit it to launch files, ROS parameters, logs, mission payloads or source control. Rotate the credential using the management endpoint and update the host secret store; the old token is revoked immediately.
+
+The pose API stores the credential ID associated with each sample, never the bearer token. This is application-level attribution, not proof of physical sensor identity or a tamper-proof audit record. Protect the database and export audit evidence to an independently controlled system where required.

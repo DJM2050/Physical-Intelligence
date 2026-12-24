@@ -1,38 +1,69 @@
 # Physical Intelligence Platform
 
-**An independent engineering platform by BARI Technologies** · Physical AI, autonomous systems and intelligent infrastructure
+<p align="center">
+  <strong>PHYSICAL AI · AUTONOMOUS SYSTEMS · INTELLIGENT INFRASTRUCTURE</strong><br>
+  <sub>An independent engineering platform by BARI Technologies</sub>
+</p>
 
-**Canonical project repository:** this repository is the standalone home for BARI Physical Intelligence. The original portfolio location is retained as a migration reference; see [MIGRATION.md](MIGRATION.md) for provenance and repository layout.
+<p align="center">
+  <img alt="Python 3.11+" src="https://img.shields.io/badge/Python-3.11%2B-3776AB?style=flat-square&logo=python&logoColor=white">
+  <img alt="API 0.23.0" src="https://img.shields.io/badge/API-0.23.0-0D9488?style=flat-square">
+  <img alt="Simulation first" src="https://img.shields.io/badge/Approach-simulation--first-6D65C8?style=flat-square">
+  <img alt="Read-only operations console" src="https://img.shields.io/badge/Console-read--only-2563EB?style=flat-square">
+</p>
 
-BARI PI is a hybrid, simulation-first reference platform connecting robotics and autonomous systems, telecom infrastructure, and data-center/industrial facilities through shared perception contracts, event intelligence, digital-twin state, governed decisions and audit evidence.
+<p align="center">
+  <img src="docs/assets/physical-intelligence-platform.svg" alt="BARI Physical Intelligence architecture: edge and perception, intelligence core, digital twin, and governed operations" width="100%">
+</p>
 
-This repository is the standalone home for the Physical Intelligence platform. BARI Technologies is the originating engineering organization; this repository is maintained independently from the broader BARI AI/ML portfolio so that its architecture, releases, CI and technical roadmap remain focused.
+<p align="center">
+  <a href="docs/SOLUTION_OVERVIEW.md">Solution overview</a> ·
+  <a href="docs/HLD.md">HLD</a> ·
+  <a href="docs/LLD.md">LLD</a> ·
+  <a href="docs/WORKFLOWS.md">Workflows</a> ·
+  <a href="ACCEPTANCE_MATRIX.md">Acceptance matrix</a>
+</p>
+
+**Canonical repository:** this standalone project is the engineering home for BARI Physical Intelligence. The broader BARI portfolio retains its original migration reference; see [MIGRATION.md](MIGRATION.md).
+
+BARI PI connects robotics and autonomous systems, telecom infrastructure, and data-center/industrial facilities through shared perception contracts, event intelligence, canonical asset identity, digital-twin state, governed workflows and operational evidence.
+
+> **Platform promise:** turn physical-world signals into trusted asset context, explainable operational insight and reviewable workflows — without confusing simulation, prediction or telemetry with permission to control physical systems.
+
+## Platform at a glance
+
+| Sense | Understand | Coordinate | Prove |
+|---|---|---|---|
+| MQTT · OPC UA · ONNX · Nav2 | Asset twin · rules · anomalies · vision findings | Human review · simulation workflows | History · replay · audit · metrics |
+
+**Current delivery model:** simulation-first reference implementation with optional edge adapters. Live site integration, ROS/Gazebo runtime acceptance, calibrated models and production safety authorization remain separate gates.
 
 ## Implementation status
 
 | Capability | Status |
 |---|---|
 | Shared typed observation contracts and synthetic telemetry | Implemented |
-| FastAPI service and API-key protection | Implemented |
+| FastAPI service with API-key-protected management routes and asset-scoped device-token ingestion | Implemented |
 | SQLAlchemy persistence: SQLite local / PostgreSQL option | Implemented |
 | Alembic versioned migrations: observations, inspections, robot, ROS 2 missions, Nav2 telemetry, asset registry, device credentials and credential lifecycle audit | Implemented |
 | Cross-domain digital-twin telemetry projection | Implemented (rules-based sample thresholds) |
 | Persisted baseline/degraded/critical cross-domain scenarios | Implemented |
 | A* grid-world robot navigation with obstacle and battery checks | Implemented (simulation only) |
 | Persistent simulated robot mission history | Implemented |
-| Scoped device identity and machine telemetry authentication | Implemented (one-time token issuance, hashed-at-rest credentials, expiry/revocation, append-only lifecycle history and exact asset/domain/site/source scope; no certificate binding or site RBAC) |
-| Canonical asset registry with site-scoped tags and parent-child hierarchy | Implemented (soft retirement, append-only lifecycle history and asset-scoped telemetry; no site-level RBAC or device identity) |
+| Scoped device identity and machine telemetry authentication | Implemented (one-time token issuance, hashed-at-rest credentials, expiry/revocation/rotation, append-only lifecycle history, exact asset/domain/site/source scope, scalar and pose telemetry; no certificate binding or site RBAC) |
+| Canonical asset registry with site-scoped tags and parent-child hierarchy | Implemented (soft retirement, append-only lifecycle history and asset-scoped scalar/pose telemetry; site-level RBAC remains outstanding) |
 | Asset-level digital-twin health snapshot | Implemented (bounded telemetry statistics, canonical asset identity, rules-based risk, source-time freshness and linked inspection summary) |
-| Local asset intelligence console | Implemented (read-only, paginated inventory, asset selection, children/history/recent telemetry, CSP and in-memory API key handling) |
+| Site spatial scene and 3D pose contract | Implemented (validated site-frame XYZ/quaternion poses, frame-aware placement classification, bounded read-only API and local isometric canvas viewer; no inferred transforms or mesh renderer) |
+| Local asset intelligence console | Implemented (read-only, paginated inventory, asset health/anomalies, children/history/recent telemetry, animated signal-to-evidence architecture flow, frame-aware isometric spatial scene and same-frame pose trail, per-asset pose quality/history inspector, reduced-motion support, CSP and in-memory API key handling) |
 | Domain-aware vision detection-result evaluation and inspection history | Implemented (rules evaluator + model-neutral local ONNX Runtime provider; domain-trained weights and validation remain pending) |
 | Model-neutral local ONNX inference | Implemented (ONNX Runtime optional extra; model/data licenses and domain-specific validation remain required) |
 | Offline detector evaluation and release-quality gates | Implemented (confidence-ranked one-to-one IoU matching, per-class precision/recall/F1/AP, macro/micro metrics, model hash provenance and bounded versioned CLI; configurable global/class thresholds fail closed with exit code 3; real labeled split acceptance pending) |
 | Experimental Ultralytics inference | Optional only (AGPL/Enterprise licensing review required before proprietary/commercial use) |
 | MQTT topic/payload validation and authenticated HTTPS API forwarding | Implemented |
-| TLS Paho MQTT edge subscriber and persistent session | Implemented (optional runtime; broker acceptance pending) |
+| TLS Paho MQTT edge subscriber and persistent session | Implemented (optional runtime; shared API-key or asset-scoped device-token forwarding; exact domain/source subscription and asset ID required in device mode; broker acceptance pending) |
 | Idempotent single-event and atomic batch observation ingestion | Implemented (exact-content replay and conflict detection) |
 | Durable edge outbox | Implemented (SQLite persistence, capped queue, bounded exponential retry, dead-letter recovery and aggregate queue metrics; no built-in scheduler) |
-| ROS 2/Nav2 mission queue, worker and Gazebo TurtleBot launch profile | Implemented (runtime validation pending) |
+| ROS 2/Nav2 mission queue, worker and Gazebo TurtleBot launch profile | Implemented (optional separate asset-scoped device token projects frame-preserving feedback poses into the canonical robot asset and spatial scene; ROS/Gazebo runtime validation pending) |
 | Repeatable Nav2 waypoint scenario runner and worker status lifecycle | Implemented (protocol/API tests) |
 | Persisted Nav2 feedback telemetry with ordered, idempotent samples | Implemented (API and adapter tests; Gazebo runtime pending) |
 | Non-root container and hardened local Compose template | Included |
@@ -40,7 +71,7 @@ This repository is the standalone home for the Physical Intelligence platform. B
 | ROS 2 Lyrical / Nav2 / Gazebo Jetty simulation runtime | Package and launch profile present; not yet runtime-verified |
 | NVIDIA Isaac Sim | Planned; not connected |
 | Live broker connection | Optional Paho subscriber implemented; site broker runtime validation pending |
-| Read-only OPC UA edge collector | Implemented (optional `asyncua` extra, explicit read allowlist, Basic256Sha256 SignAndEncrypt, pinned server certificate, explicit application URI, durable outbox and systemd runner; fake-client tests plus signed/encrypted loopback server integration; live site acceptance pending) |
+| Read-only OPC UA edge collector | Implemented (optional `asyncua` extra, explicit read allowlist, Basic256Sha256 SignAndEncrypt, pinned server certificate, explicit application URI, durable outbox and systemd runner; administrative API-key or asset-scoped device-token forwarding; fake-client tests plus signed/encrypted loopback server integration; live site acceptance pending) |
 | Production device identity and OPC UA subscriptions | Not connected (site PKI, server ACLs, URI-based node mapping and site approval still required) |
 | Physical robotics, drones and real facility integrations | Not connected |
 | Production OT deployment, certification and tamper-proof audit | Not claimed |
@@ -94,6 +125,10 @@ bari-pi
 | `GET /v1/assets/{asset_id}/history` | Retrieve append-only asset lifecycle events |
 | `GET /v1/assets/{asset_id}/observations` | Retrieve bounded, metric-filterable observation history for an asset, including retired assets |
 | `GET /v1/assets/{asset_id}/digital-twin` | Consolidated asset snapshot: metric statistics, rules-based risk, source-time freshness and linked inspection summary; read-only and bounded |
+| `GET /v1/sites/{site_id}/spatial-scene` | Bounded site inventory using the latest persisted device pose when available, otherwise the registration pose; frame-aware and read-only |
+| `POST /v1/device-poses` | Append device-authenticated, canonical asset pose telemetry with source timestamp, coordinate frame, normalized quaternion and credential-version attribution |
+| `GET /v1/assets/{asset_id}/pose-history` | Read bounded chronological pose history with optional frame and time-window filters; no frame transforms |
+| `GET /v1/assets/{asset_id}/pose-quality` | Summarize bounded sampling intervals, same-frame movement speed, quaternion angular rate, quality coverage and frame transitions; descriptive only |
 | `GET /v1/assets/{asset_id}/anomalies` | Robust per-metric median/MAD or IQR deviation screening against a prior historical baseline; bounded, read-only and fail-closed when baseline is insufficient |
 | `GET /console` | Local read-only asset intelligence web console; API key is entered by operator and retained only in page memory |
 | `PATCH /v1/assets/{asset_id}` | Update descriptive fields and same-site hierarchy; identity fields are immutable |
@@ -136,6 +171,18 @@ Historical twin state is available from `GET /v1/twin/history`. It re-evaluates 
 
 See [ANALYTICS.md](ANALYTICS.md) for query examples, statistics, bounds and interpretation guidance.
 
+## Pose telemetry quality review
+
+The authenticated `GET /v1/assets/{asset_id}/pose-quality` endpoint summarizes a bounded source-time window of persisted device poses. It reports sample coverage, frame distribution and transitions, positive sampling intervals, same-frame translational speed, quaternion angular-rate estimates, quality coverage and optional speed-threshold counts. It does not calculate metrics across frame changes or non-positive time intervals. The query is capped at 5,000 rows per request.
+
+These results are descriptive consistency checks, not localization accuracy, drift estimates, calibrated anomaly alarms, collision risk or safety evidence. They depend on the device's declared frame, source timestamps, sensor calibration and trustworthiness. A high speed or angular rate is not automatically a fault; operating context and a validated motion model are required.
+
+## Site spatial scene and coordinate-frame contract
+
+Assets may include an optional `location.spatial_pose` object with a declared `frame_id`, metric XYZ position and XYZW quaternion, plus an optional bounded `location.spatial_geometry` primitive (box, cylinder or sphere). Devices can append timestamped poses through `POST /v1/device-poses`; `GET /v1/assets/{asset_id}/pose-history` provides chronological history. The spatial scene uses the latest persisted device pose if present, falling back to the registration pose only when no telemetry pose exists. Quaternions must be unit length within a small rounding tolerance and are normalized on read. Coordinates are bounded and must be finite. The authenticated `GET /v1/sites/{site_id}/spatial-scene?frame_id=...` endpoint returns a bounded page of assets classified as `placed`, `unplaced`, `different_frame` or `invalid`.
+
+The endpoint only returns coordinates when the pose frame exactly matches the requested frame. It does not calculate parent-relative transforms, convert between map/odom/world frames, or interpret arbitrary location metadata. Parent-child asset hierarchy is organizational metadata, not a transform tree. Scene placement counts apply to the returned page; `total` describes the full filtered site inventory. The console draws a local isometric projection of matching-frame asset poses and optional box/cylinder/sphere primitive geometry. Each asset row identifies pose source, latest source timestamp and reported sample quality; the inspector shows bounded pose-history, a same-frame XY trajectory plot and descriptive quality metrics. The viewer does not load meshes, provide a full 3D renderer, calculate transforms or act as a robotics localization service.
+
 ## Asset anomaly analysis
 
 Compare recent per-asset telemetry with an immediately preceding baseline using robust median/MAD scoring and IQR fallback:
@@ -157,6 +204,8 @@ bari-pi-eval-vision --input examples/vision-evaluation/telecom-mini.json --iou-t
 The offline evaluator reports per-class precision, recall, F1 and 101-point AP at one IoU threshold, plus micro and macro summaries. Its optional gate evaluates explicit minimum global and per-class thresholds, embeds gate results in the report, and returns exit code 3 after writing the report when a threshold fails. It never deploys or promotes a model. It consumes detector outputs only; it does not run inference or certify model generalization. See [VISION_EVALUATION.md](VISION_EVALUATION.md) for the strict manifest schema and site dataset protocol. The included manifest and thresholds are synthetic CI fixtures.
 
 ## Observability
+The `/metrics` endpoint also exposes fixed-cardinality pose telemetry aggregates: persisted pose sample count, number of assets with pose samples and mean reported pose quality. It deliberately does not expose asset, device, source or coordinate-frame identifiers as labels. See [observability guide](observability/README.md#device-pose-telemetry-aggregates).
+
 
 Prometheus-compatible metrics are available at `GET /metrics` with the same `X-API-Key` authentication as the API. The endpoint reports canonical asset totals by domain/lifecycle status, persisted observation totals by domain, inspection evaluation totals by domain/risk, simulation-only mission totals by fixed status, persisted Nav2 telemetry sample count, maximum recoveries and aggregate tracking-error statistics. It intentionally omits asset/source, frame, robot, worker and mission identifiers; domain, risk and status labels are fixed enumerations. Metrics are read-only snapshots of persisted data; they are not control signals or safety telemetry.
 
@@ -166,6 +215,8 @@ A Grafana dashboard is provided at [observability/grafana/dashboards/bari-pi-sim
 
 
 ## Architecture
+
+For the design-level views, see the [HLD](docs/HLD.md), [LLD](docs/LLD.md), [solution overview](docs/SOLUTION_OVERVIEW.md) and [end-to-end workflows](docs/WORKFLOWS.md). The repository's [visual design system](docs/DESIGN_SYSTEM.md) defines diagram grammar, color semantics and accessible console motion.
 
 ```mermaid
 flowchart TD
@@ -193,11 +244,13 @@ flowchart TD
 - `src/bari_pi/onnx_inference.py`: model-neutral ONNX Runtime provider with a normalized detector-output contract, full SHA-256 pinning and local-image-only inference.
 - `src/bari_pi/vision_inference.py`: isolated experimental local Ultralytics YOLO adapter; commercial/proprietary use requires legal license approval.
 - `src/bari_pi/mqtt_gateway.py`: MQTT callback contract validation, bounded local duplicate suppression and authenticated HTTPS forwarding.
+- `src/bari_pi/spatial.py`: bounded site-frame pose and box/cylinder/sphere primitive validation; no inferred transforms.
 - `src/bari_pi/outbox.py`: durable SQLite event buffering, capped row count, retry/backoff, dead-letter review and fixed-cardinality Prometheus gauges.
 - `src/bari_pi/edge_mqtt.py` and `edge_mqtt_runner.py`: optional TLS Paho subscriber with persistent session, QoS 1/2 manual ACK after durable enqueue, reconnect resubscription and a separate supervised outbox flusher.
 - `src/bari_pi/edge_opcua.py` and `edge_opcua_runner.py`: optional certificate-authenticated, SignAndEncrypt OPC UA read-only collector with explicit NodeId allowlist, Good-status/source-timestamp/range validation, optional canonical asset links and durable outbox forwarding.
 - `ros2_ws/src/bari_pi_nav2_bridge/`: separate `ament_python` package with the simulation-only Nav2 worker, authenticated API client, mission contract, feedback-to-telemetry adapter and waypoint scenarios.
 - `ros2_ws/src/bari_pi_nav2_bridge/bari_pi_nav2_bridge/telemetry.py`: ROS-independent conversion of Nav2 pose, time, distance, recovery and tracking feedback.
+- `src/bari_pi/api.py` and `db.py`: device-authenticated pose ingestion, exact credential-version attribution, chronological pose history, frame-aware scene projection and descriptive pose-quality analytics.
 - `migrations/versions/0004_ros2_missions.py` and `0005_nav2_telemetry.py`: persistent mission queue, worker lifecycle and per-mission telemetry history.
 
 See [MQTT_EDGE_CONTRACT.md](MQTT_EDGE_CONTRACT.md) for the topic schema, [EDGE_MQTT_RUNBOOK.md](EDGE_MQTT_RUNBOOK.md) for the TLS broker service and callback/ack semantics, [EDGE_OUTBOX_RUNBOOK.md](EDGE_OUTBOX_RUNBOOK.md) for the durable edge queue lifecycle, [OPC_UA_EDGE_RUNBOOK.md](OPC_UA_EDGE_RUNBOOK.md) for the secure read-only OPC UA collector, and [ROS2_NAV2_SIMULATION.md](ROS2_NAV2_SIMULATION.md) for the Nav2/Gazebo setup.
@@ -222,8 +275,23 @@ See [MQTT_EDGE_CONTRACT.md](MQTT_EDGE_CONTRACT.md) for the topic schema, [EDGE_M
 
 The standalone repository includes the `ros2_ws/` package and its simulation operations scripts under `scripts/`. Build the workspace with `bash scripts/build_ros2_nav2_workspace.sh`, run the read-only preflight with `bash scripts/preflight_bari_pi_nav2_simulation.sh`, and use `bash scripts/launch_bari_nav2_simulation.sh` only in an isolated ROS 2 simulation environment. These scripts require explicit simulation configuration and a dedicated ROS domain; they are not hardware safety interlocks. See [ROS2_NAV2_SIMULATION.md](ROS2_NAV2_SIMULATION.md).
 
+## Engineering design library
+
+The design pack is organized by audience and level of detail:
+
+| Document | Focus |
+|---|---|
+| [Solution overview](docs/SOLUTION_OVERVIEW.md) | Product proposition, domain solutions, value chain and adoption path |
+| [High-level design (HLD)](docs/HLD.md) | Logical architecture, deployment topology, trust zones, data architecture and decisions |
+| [Low-level design (LLD)](docs/LLD.md) | Source map, API contracts, identity, pose pipeline, state lifecycle and failure handling |
+| [Workflow catalogue](docs/WORKFLOWS.md) | Edge ingestion, OPC UA, vision, Nav2, credential rotation, operator review and CI/deployment |
+| [Visual design system](docs/DESIGN_SYSTEM.md) | Brand tokens, diagrams, motion, accessibility and console component grammar |
+
+See the [design library index](docs/README.md) for navigation and diagram conventions.
+
 ## Documentation
 
+- [Engineering design library: solution overview, HLD, LLD, workflows and visual design](docs/README.md)
 - [Canonical asset registry](ASSET_REGISTRY.md)
 - [Acceptance matrix and remaining verification gates](ACCEPTANCE_MATRIX.md)
 
@@ -244,6 +312,6 @@ The standalone repository includes the `ros2_ws/` package and its simulation ope
 
 ## Device identity and authenticated telemetry
 
-The administrative API can issue a device credential bound to one active canonical asset. The raw token is returned once; only its SHA-256 digest is persisted. Devices submit telemetry to `POST /v1/device-observations` using `X-Device-Token`. The token is limited to its registered asset, domain and source tag. Administrators can revoke a credential with `POST /v1/device-credentials/{credential_id}/revoke`. Lifecycle evidence is available through `GET /v1/device-credentials/{credential_id}/history`. See [DEVICE_IDENTITY.md](DEVICE_IDENTITY.md) for issuance, provisioning, ingestion and revocation examples.
+Administrators can review credential metadata using `GET /v1/device-credentials`, filtered by device, site, asset or active/expired/revoked status; the response never exposes tokens or token hashes. The administrative API can issue a device credential bound to one active canonical asset. The raw token is returned once; only its SHA-256 digest is persisted. Devices submit telemetry to `POST /v1/device-observations` using `X-Device-Token`. The token is limited to its registered asset, domain and source tag. Administrators can atomically rotate an active credential with `POST /v1/device-credentials/{credential_id}/rotate`, revoking the old token and issuing a same-scope replacement disclosed once. They can also revoke a credential with `POST /v1/device-credentials/{credential_id}/revoke`. Lifecycle evidence is available through `GET /v1/device-credentials/{credential_id}/history`. See [DEVICE_IDENTITY.md](DEVICE_IDENTITY.md) for issuance, provisioning, ingestion and revocation examples.
 
 This is a scoped bearer-token mechanism for controlled lab/edge use, not enterprise IAM, mutual TLS, certificate lifecycle management, per-site RBAC or a substitute for network controls. Deliver tokens through an approved secret channel; never place them in source control, dashboard JSON, URLs or logs.

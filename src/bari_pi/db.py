@@ -165,6 +165,33 @@ class Nav2MissionTelemetryRow(Base):
     received_at: Mapped[str] = mapped_column(String(40), index=True)
 
 
+class AssetPoseSampleRow(Base):
+    """Append-only timestamped pose sample reported by an asset-scoped device."""
+
+    __tablename__ = "asset_pose_samples"
+    __table_args__ = (
+        CheckConstraint("quality >= 0.0 AND quality <= 1.0", name="ck_asset_pose_quality"),
+    )
+
+    event_id: Mapped[str] = mapped_column(String(128), primary_key=True)
+    asset_id: Mapped[str] = mapped_column(String(36), ForeignKey("assets.asset_id"), nullable=False, index=True)
+    credential_id: Mapped[str] = mapped_column(String(36), ForeignKey("device_credentials.credential_id"), nullable=False, index=True)
+    device_id: Mapped[str] = mapped_column(String(128), nullable=False, index=True)
+    site_id: Mapped[str] = mapped_column(String(128), nullable=False, index=True)
+    domain: Mapped[str] = mapped_column(String(32), nullable=False)
+    source_id: Mapped[str] = mapped_column(String(128), nullable=False)
+    frame_id: Mapped[str] = mapped_column(String(128), nullable=False)
+    position_x: Mapped[float] = mapped_column(Float, nullable=False)
+    position_y: Mapped[float] = mapped_column(Float, nullable=False)
+    position_z: Mapped[float] = mapped_column(Float, nullable=False)
+    orientation_x: Mapped[float] = mapped_column(Float, nullable=False)
+    orientation_y: Mapped[float] = mapped_column(Float, nullable=False)
+    orientation_z: Mapped[float] = mapped_column(Float, nullable=False)
+    orientation_w: Mapped[float] = mapped_column(Float, nullable=False)
+    observed_at: Mapped[str] = mapped_column(String(40), nullable=False, index=True)
+    received_at: Mapped[str] = mapped_column(String(40), nullable=False, index=True)
+    quality: Mapped[float] = mapped_column(Float, nullable=False, default=1.0)
+
 class DeviceCredentialRow(Base):
     """Hashed, site/asset-scoped machine credential; raw tokens are never stored."""
 

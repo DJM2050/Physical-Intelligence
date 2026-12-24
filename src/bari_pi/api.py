@@ -10,7 +10,7 @@ import hashlib
 import hmac
 import json
 import secrets
-from typing import Any
+from typing import Any, Literal
 import math
 import os
 from pathlib import Path
@@ -28,11 +28,12 @@ from sqlalchemy.orm import Session
 from .analytics import aggregate_observation_timeseries, detect_observation_anomalies
 from .anomaly import TelemetryPoint, analyze_robust_anomalies
 from .core import ActionClass, Approval, Domain, Observation, PolicyEngine
-from .db import AssetChangeRow, AssetRow, AuditRow, DeviceCredentialEventRow, DeviceCredentialRow, ExecutionRow, InspectionRunRow, Nav2MissionTelemetryRow, ObservationRow, RobotMissionRow, Ros2MissionRow, build_database
+from .db import AssetChangeRow, AssetPoseSampleRow, AssetRow, AuditRow, DeviceCredentialEventRow, DeviceCredentialRow, ExecutionRow, InspectionRunRow, Nav2MissionTelemetryRow, ObservationRow, RobotMissionRow, Ros2MissionRow, build_database
 from .digital_twin import DigitalTwinProjector
 from .scenarios import build_scenario
 from .robotics_sim import GridPoint, MissionStatus, plan_navigation
 from .vision import BoundingBox, Detection, InspectionFrame, evaluate_inspection
+from .spatial import parse_spatial_geometry, parse_spatial_pose
 
 
 class AssetCreateIn(BaseModel):
@@ -61,6 +62,8 @@ class AssetCreateIn(BaseModel):
     @classmethod
     def location_must_be_bounded_json(cls, value: dict[str, Any]) -> dict[str, Any]:
         _validate_asset_json_object(value, 4096, "location")
+        parse_spatial_pose(value)
+        parse_spatial_geometry(value)
         return value
 
     @field_validator("metadata")
@@ -94,6 +97,8 @@ class AssetUpdateIn(BaseModel):
     def location_must_be_bounded_json(cls, value: dict[str, Any] | None) -> dict[str, Any] | None:
         if value is not None:
             _validate_asset_json_object(value, 4096, "location")
+            parse_spatial_pose(value)
+            parse_spatial_geometry(value)
         return value
 
     @field_validator("metadata")
@@ -138,6 +143,113 @@ class AssetListOut(BaseModel):
     offset: int
     assets: list[AssetOut]
 
+
+class SpatialPositionOut(BaseModel):
+    x: float
+    y: float
+    z: float
+
+
+class SpatialOrientationOut(BaseModel):
+    x: float
+    y: float
+    z: float
+    w: float
+
+
+class SpatialPoseOut(BaseModel):
+    frame_id: str
+    position: SpatialPositionOut
+    orientation: SpatialOrientationOut
+
+
+class SpatialGeometryOut(BaseModel):
+    primitive: Literal["box", "cylinder", "sphere"]
+    dimensions: dict[str, float]
+
+class AssetPoseSampleOut(BaseModel):
+    event_id: str
+    asset_id: str
+    credential_id: str
+    device_id: str
+    site_id: str
+    domain: str
+    source_id: str
+    observed_at: datetime
+    received_at: datetime
+    quality: float
+    spatial_pose: SpatialPoseOut
+
+
+class AssetPoseQualityOut(BaseModel):
+    generated_at: datetime
+    asset_id: str
+    window_start: datetime
+    lookback_hours: int
+    sample_limit: int
+    min_quality: float
+    max_speed_threshold_mps: float
+    sample_count: int
+    valid_timestamp_count: int
+    invalid_timestamp_count: int
+    truncated: bool
+    mean_quality: float | None
+    below_quality_threshold_count: int
+    frame_counts: dict[str, int]
+    frame_transition_count: int
+    interval_count: int
+    mean_interval_seconds: float | None
+    max_interval_seconds: float | None
+    speed_sample_count: int
+    mean_speed_mps: float | None
+    max_speed_mps: float | None
+    above_speed_threshold_count: int
+    angular_rate_sample_count: int
+    mean_angular_rate_rad_s: float | None
+    max_angular_rate_rad_s: float | None
+    interpretation: str
+
+class AssetPoseListOut(BaseModel):
+    generated_at: datetime
+    asset_id: str
+    frame_id: str | None
+    total: int
+    limit: int
+    offset: int
+    poses: list[AssetPoseSampleOut]
+
+class SpatialSceneAssetOut(BaseModel):
+    asset_id: str
+    domain: str
+    site_id: str
+    asset_tag: str
+    name: str
+    asset_type: str
+    parent_asset_id: str | None
+    status: str
+    placement_status: Literal["placed", "unplaced", "different_frame", "invalid"]
+    declared_frame_id: str | None
+    spatial_pose: SpatialPoseOut | None
+    spatial_geometry: SpatialGeometryOut | None
+    pose_source: Literal["telemetry", "asset_location", "none"]
+    pose_observed_at: datetime | None
+    pose_quality: float | None
+
+
+class SpatialSceneOut(BaseModel):
+    generated_at: datetime
+    site_id: str
+    frame_id: str
+    include_retired: bool
+    total: int
+    limit: int
+    offset: int
+    returned_count: int
+    placed_count: int
+    unplaced_count: int
+    different_frame_count: int
+    invalid_pose_count: int
+    assets: list[SpatialSceneAssetOut]
 
 class AssetChangeOut(BaseModel):
     event_id: str
@@ -251,6 +363,55 @@ class DeviceCredentialCreateIn(BaseModel):
             raise ValueError("expires_at must include a timezone offset")
         return value
 
+
+class DeviceCredentialRotateIn(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+
+    expires_at: datetime
+
+    @field_validator("expires_at")
+    @classmethod
+    def expiry_must_be_aware(cls, value: datetime) -> datetime:
+        if value.tzinfo is None or value.utcoffset() is None:
+            raise ValueError("expires_at must include a timezone offset")
+        return value
+
+
+class DevicePoseIn(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+
+    event_id: str = Field(min_length=1, max_length=128)
+    observed_at: datetime
+    spatial_pose: dict[str, Any]
+    quality: float = Field(default=1.0, ge=0.0, le=1.0)
+
+    @field_validator("observed_at")
+    @classmethod
+    def timestamp_must_be_aware(cls, value: datetime) -> datetime:
+        if value.tzinfo is None or value.utcoffset() is None:
+            raise ValueError("observed_at must include a timezone offset")
+        return value
+
+    @field_validator("spatial_pose")
+    @classmethod
+    def pose_must_be_valid(cls, value: dict[str, Any]) -> dict[str, Any]:
+        parsed = parse_spatial_pose({"spatial_pose": value})
+        if parsed is None:
+            raise ValueError("spatial_pose is required")
+        return parsed.as_dict()
+
+    @field_validator("quality", mode="before")
+    @classmethod
+    def quality_must_be_finite(cls, value: Any) -> float:
+        if isinstance(value, bool):
+            raise ValueError("quality must be numeric, not boolean")
+        try:
+            numeric = float(value)
+        except (TypeError, ValueError) as exc:
+            raise ValueError("quality must be numeric") from exc
+        if not math.isfinite(numeric) or not 0.0 <= numeric <= 1.0:
+            raise ValueError("quality must be finite and between 0 and 1")
+        return numeric
 
 class ObservationIn(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
@@ -910,6 +1071,30 @@ def _asset_out(row: AssetRow) -> AssetOut:
     )
 
 
+def _asset_pose_out(row: AssetPoseSampleRow) -> AssetPoseSampleOut:
+    return AssetPoseSampleOut(
+        event_id=row.event_id,
+        asset_id=row.asset_id,
+        credential_id=row.credential_id,
+        device_id=row.device_id,
+        site_id=row.site_id,
+        domain=row.domain,
+        source_id=row.source_id,
+        observed_at=datetime.fromisoformat(row.observed_at),
+        received_at=datetime.fromisoformat(row.received_at),
+        quality=row.quality,
+        spatial_pose=SpatialPoseOut(
+            frame_id=row.frame_id,
+            position=SpatialPositionOut(
+                x=row.position_x, y=row.position_y, z=row.position_z,
+            ),
+            orientation=SpatialOrientationOut(
+                x=row.orientation_x, y=row.orientation_y,
+                z=row.orientation_z, w=row.orientation_w,
+            ),
+        ),
+    )
+
 def _resolve_active_asset(
     session: Session,
     asset_id: str | None,
@@ -953,6 +1138,40 @@ def _observation_payload_matches(row: ObservationRow, payload: ObservationIn) ->
         return False
 
 
+def _device_pose_payload_matches(
+    row: AssetPoseSampleRow,
+    credential: DeviceCredentialRow,
+    payload: DevicePoseIn,
+) -> bool:
+    pose = payload.spatial_pose
+    position = pose["position"]
+    orientation = pose["orientation"]
+    try:
+        stored_time = datetime.fromisoformat(row.observed_at)
+        incoming_time = payload.observed_at
+        if stored_time.tzinfo is None or stored_time.utcoffset() is None:
+            return False
+        return bool(
+            row.asset_id == credential.asset_id
+            and row.credential_id == credential.credential_id
+            and row.device_id == credential.device_id
+            and row.site_id == credential.site_id
+            and row.domain == credential.domain
+            and row.source_id == credential.source_id
+            and row.frame_id == pose["frame_id"]
+            and math.isclose(row.position_x, position["x"], rel_tol=1e-12, abs_tol=1e-12)
+            and math.isclose(row.position_y, position["y"], rel_tol=1e-12, abs_tol=1e-12)
+            and math.isclose(row.position_z, position["z"], rel_tol=1e-12, abs_tol=1e-12)
+            and math.isclose(row.orientation_x, orientation["x"], rel_tol=1e-12, abs_tol=1e-12)
+            and math.isclose(row.orientation_y, orientation["y"], rel_tol=1e-12, abs_tol=1e-12)
+            and math.isclose(row.orientation_z, orientation["z"], rel_tol=1e-12, abs_tol=1e-12)
+            and math.isclose(row.orientation_w, orientation["w"], rel_tol=1e-12, abs_tol=1e-12)
+            and stored_time.astimezone(timezone.utc) == incoming_time.astimezone(timezone.utc)
+            and math.isclose(row.quality, payload.quality, rel_tol=1e-12, abs_tol=1e-12)
+        )
+    except (AttributeError, TypeError, ValueError, OverflowError):
+        return False
+
 def create_app(
     database_url: str | None = None,
     api_key: str | None = None,
@@ -964,7 +1183,7 @@ def create_app(
 
     app = FastAPI(
         title="BARI Physical Intelligence API",
-        version="0.15.0",
+        version="0.23.0",
         description="Governed observation, decision and simulation API. No physical actuation.",
     )
     app.state.engine = engine
@@ -1211,6 +1430,160 @@ def create_app(
         )
 
     @app.get(
+        "/v1/sites/{site_id}/spatial-scene",
+        response_model=SpatialSceneOut,
+        dependencies=[Depends(require_api_key)],
+    )
+    def read_site_spatial_scene(
+        site_id: str,
+        frame_id: str = Query(min_length=1, max_length=128),
+        include_retired: bool = Query(default=False),
+        limit: int = Query(default=100, ge=1, le=500),
+        offset: int = Query(default=0, ge=0, le=100_000),
+        session: Session = Depends(session_dependency),
+    ):
+        """Return canonical asset poses in one explicitly declared site frame.
+
+        No transform is inferred from asset hierarchy or from another frame.
+        Counts describe this page; total is the full filtered asset count.
+        """
+        normalized_frame = frame_id.strip()
+        normalized_site = site_id.strip()
+        if not normalized_frame or not normalized_site:
+            raise HTTPException(status_code=422, detail="site_id and frame_id must be non-empty")
+
+        predicates = [AssetRow.site_id == normalized_site]
+        if not include_retired:
+            predicates.append(AssetRow.status == "active")
+        total = int(session.scalar(
+            select(func.count(AssetRow.asset_id)).where(*predicates)
+        ) or 0)
+        rows = list(session.scalars(
+            select(AssetRow)
+            .where(*predicates)
+            .order_by(AssetRow.asset_tag, AssetRow.asset_id)
+            .offset(offset)
+            .limit(limit)
+        ))
+
+        latest_pose_by_asset: dict[str, AssetPoseSampleRow] = {}
+        asset_ids = [row.asset_id for row in rows]
+        if asset_ids:
+            ranked_poses = select(
+                AssetPoseSampleRow.event_id.label("event_id"),
+                func.row_number().over(
+                    partition_by=AssetPoseSampleRow.asset_id,
+                    order_by=(
+                        AssetPoseSampleRow.observed_at.desc(),
+                        AssetPoseSampleRow.event_id.desc(),
+                    ),
+                ).label("pose_rank"),
+            ).where(AssetPoseSampleRow.asset_id.in_(asset_ids)).subquery()
+            latest_rows = list(session.scalars(
+                select(AssetPoseSampleRow).where(
+                    AssetPoseSampleRow.event_id.in_(
+                        select(ranked_poses.c.event_id).where(ranked_poses.c.pose_rank == 1)
+                    )
+                )
+            ))
+            latest_pose_by_asset = {sample.asset_id: sample for sample in latest_rows}
+        assets: list[SpatialSceneAssetOut] = []
+        counts = {"placed": 0, "unplaced": 0, "different_frame": 0, "invalid": 0}
+        for row in rows:
+            pose = None
+            geometry = None
+            declared_frame_id = None
+            pose_source = "none"
+            pose_observed_at = None
+            pose_quality = None
+            try:
+                location = json.loads(row.location_json)
+                if not isinstance(location, dict):
+                    raise ValueError("stored location is not an object")
+                parsed_pose = parse_spatial_pose(location)
+                parsed_geometry = parse_spatial_geometry(location)
+                geometry = (
+                    SpatialGeometryOut(**parsed_geometry.as_dict())
+                    if parsed_geometry is not None
+                    else None
+                )
+                latest_pose = latest_pose_by_asset.get(row.asset_id)
+                if latest_pose is not None:
+                    pose_source = "telemetry"
+                    pose_observed_at = datetime.fromisoformat(latest_pose.observed_at)
+                    pose_quality = latest_pose.quality
+                    declared_frame_id = latest_pose.frame_id
+                    if latest_pose.frame_id == normalized_frame:
+                        placement_status = "placed"
+                        pose = SpatialPoseOut(
+                            frame_id=latest_pose.frame_id,
+                            position=SpatialPositionOut(
+                                x=latest_pose.position_x, y=latest_pose.position_y, z=latest_pose.position_z,
+                            ),
+                            orientation=SpatialOrientationOut(
+                                x=latest_pose.orientation_x, y=latest_pose.orientation_y,
+                                z=latest_pose.orientation_z, w=latest_pose.orientation_w,
+                            ),
+                        )
+                    else:
+                        placement_status = "different_frame"
+                elif parsed_pose is None:
+                    placement_status = "unplaced"
+                else:
+                    pose_source = "asset_location"
+                    declared_frame_id = parsed_pose.frame_id
+                    if parsed_pose.frame_id == normalized_frame:
+                        placement_status = "placed"
+                        pose_dict = parsed_pose.as_dict()
+                        pose = SpatialPoseOut(
+                            frame_id=pose_dict["frame_id"],
+                            position=SpatialPositionOut(**pose_dict["position"]),
+                            orientation=SpatialOrientationOut(**pose_dict["orientation"]),
+                        )
+                    else:
+                        placement_status = "different_frame"
+            except (TypeError, ValueError):
+                placement_status = "invalid"
+                pose_source = "none"
+                pose_observed_at = None
+                pose_quality = None
+
+            counts[placement_status] += 1
+            assets.append(SpatialSceneAssetOut(
+                asset_id=row.asset_id,
+                domain=row.domain,
+                site_id=row.site_id,
+                asset_tag=row.asset_tag,
+                name=row.name,
+                asset_type=row.asset_type,
+                parent_asset_id=row.parent_asset_id,
+                status=row.status,
+                placement_status=placement_status,
+                declared_frame_id=declared_frame_id,
+                spatial_pose=pose,
+                spatial_geometry=geometry,
+                pose_source=pose_source,
+                pose_observed_at=pose_observed_at,
+                pose_quality=pose_quality,
+            ))
+
+        return SpatialSceneOut(
+            generated_at=_utc_now(),
+            site_id=normalized_site,
+            frame_id=normalized_frame,
+            include_retired=include_retired,
+            total=total,
+            limit=limit,
+            offset=offset,
+            returned_count=len(assets),
+            placed_count=counts["placed"],
+            unplaced_count=counts["unplaced"],
+            different_frame_count=counts["different_frame"],
+            invalid_pose_count=counts["invalid"],
+            assets=assets,
+        )
+
+    @app.get(
         "/v1/assets/{asset_id}",
         response_model=AssetOut,
         dependencies=[Depends(require_api_key)],
@@ -1225,6 +1598,182 @@ def create_app(
             raise HTTPException(status_code=404, detail="asset not found")
         return _asset_out(asset)
 
+    @app.get(
+        "/v1/assets/{asset_id}/pose-history",
+        response_model=AssetPoseListOut,
+        dependencies=[Depends(require_api_key)],
+    )
+    def list_asset_pose_history(
+        asset_id: str,
+        frame_id: str | None = Query(default=None, min_length=1, max_length=128),
+        start_at: datetime | None = Query(default=None, alias="start"),
+        end_at: datetime | None = Query(default=None, alias="end"),
+        limit: int = Query(default=100, ge=1, le=500),
+        offset: int = Query(default=0, ge=0, le=100_000),
+        session: Session = Depends(session_dependency),
+    ):
+        """Read a bounded chronological pose history; no frame transforms are applied."""
+        try:
+            normalized_id = str(uuid.UUID(asset_id))
+        except ValueError as exc:
+            raise HTTPException(status_code=404, detail="asset not found") from exc
+        if session.get(AssetRow, normalized_id) is None:
+            raise HTTPException(status_code=404, detail="asset not found")
+        normalized_frame = frame_id.strip() if frame_id is not None else None
+        if frame_id is not None and not normalized_frame:
+            raise HTTPException(status_code=422, detail="frame_id must be non-empty")
+        for name, value in (("start", start_at), ("end", end_at)):
+            if value is not None and (value.tzinfo is None or value.utcoffset() is None):
+                raise HTTPException(status_code=422, detail=f"{name} must include a timezone offset")
+        if start_at is not None and end_at is not None:
+            if end_at.astimezone(timezone.utc) <= start_at.astimezone(timezone.utc):
+                raise HTTPException(status_code=422, detail="end must be later than start")
+
+        predicates = [AssetPoseSampleRow.asset_id == normalized_id]
+        if normalized_frame is not None:
+            predicates.append(AssetPoseSampleRow.frame_id == normalized_frame)
+        if start_at is not None:
+            predicates.append(AssetPoseSampleRow.observed_at >= start_at.astimezone(timezone.utc).isoformat())
+        if end_at is not None:
+            predicates.append(AssetPoseSampleRow.observed_at < end_at.astimezone(timezone.utc).isoformat())
+        total = int(session.scalar(
+            select(func.count(AssetPoseSampleRow.event_id)).where(*predicates)
+        ) or 0)
+        rows = list(session.scalars(
+            select(AssetPoseSampleRow)
+            .where(*predicates)
+            .order_by(AssetPoseSampleRow.observed_at, AssetPoseSampleRow.event_id)
+            .offset(offset)
+            .limit(limit)
+        ))
+        return AssetPoseListOut(
+            generated_at=_utc_now(),
+            asset_id=normalized_id,
+            frame_id=normalized_frame,
+            total=total,
+            limit=limit,
+            offset=offset,
+            poses=[_asset_pose_out(row) for row in rows],
+        )
+    @app.get(
+        "/v1/assets/{asset_id}/pose-quality",
+        response_model=AssetPoseQualityOut,
+        dependencies=[Depends(require_api_key)],
+    )
+    def read_asset_pose_quality(
+        asset_id: str,
+        lookback_hours: int = Query(default=24, ge=1, le=720),
+        min_quality: float = Query(default=0.5, ge=0.0, le=1.0),
+        max_speed_mps: float = Query(default=2.0, gt=0.0, le=1000.0),
+        limit: int = Query(default=500, ge=1, le=5000),
+        session: Session = Depends(session_dependency),
+    ):
+        """Summarize pose telemetry consistency; descriptive only, not a safety alarm."""
+        try:
+            normalized_id = str(uuid.UUID(asset_id))
+        except ValueError as exc:
+            raise HTTPException(status_code=404, detail="asset not found") from exc
+        if session.get(AssetRow, normalized_id) is None:
+            raise HTTPException(status_code=404, detail="asset not found")
+        now = _utc_now()
+        window_start = now - timedelta(hours=lookback_hours)
+        all_count = int(session.scalar(
+            select(func.count(AssetPoseSampleRow.event_id)).where(
+                AssetPoseSampleRow.asset_id == normalized_id,
+                AssetPoseSampleRow.observed_at >= window_start.isoformat(),
+            )
+        ) or 0)
+        rows_desc = list(session.scalars(
+            select(AssetPoseSampleRow)
+            .where(
+                AssetPoseSampleRow.asset_id == normalized_id,
+                AssetPoseSampleRow.observed_at >= window_start.isoformat(),
+            )
+            .order_by(AssetPoseSampleRow.observed_at.desc(), AssetPoseSampleRow.event_id.desc())
+            .limit(limit + 1)
+        ))
+        truncated = all_count > limit
+        rows = list(reversed(rows_desc[:limit]))
+        frame_counts: dict[str, int] = {}
+        valid: list[tuple[AssetPoseSampleRow, datetime]] = []
+        invalid_timestamp_count = 0
+        for row in rows:
+            frame_counts[row.frame_id] = frame_counts.get(row.frame_id, 0) + 1
+            try:
+                observed = datetime.fromisoformat(row.observed_at)
+                if observed.tzinfo is None or observed.utcoffset() is None:
+                    raise ValueError("pose timestamp is not timezone-aware")
+                valid.append((row, observed.astimezone(timezone.utc)))
+            except (TypeError, ValueError):
+                invalid_timestamp_count += 1
+
+        valid_qualities = [row.quality for row, _ in valid if math.isfinite(row.quality)]
+        mean_quality = (sum(valid_qualities) / len(valid_qualities)) if valid_qualities else None
+        below_quality_count = sum(1 for value in valid_qualities if value < min_quality)
+        qualified = [(row, observed) for row, observed in valid if row.quality >= min_quality]
+
+        intervals: list[float] = []
+        speeds: list[float] = []
+        angular_rates: list[float] = []
+        frame_transitions = 0
+        for (previous, previous_time), (current, current_time) in zip(qualified, qualified[1:]):
+            delta = (current_time - previous_time).total_seconds()
+            if delta <= 0:
+                continue
+            if current.frame_id != previous.frame_id:
+                frame_transitions += 1
+                continue
+            intervals.append(delta)
+            distance = math.sqrt(
+                (current.position_x - previous.position_x) ** 2
+                + (current.position_y - previous.position_y) ** 2
+                + (current.position_z - previous.position_z) ** 2
+            )
+            speeds.append(distance / delta)
+            dot = abs(
+                previous.orientation_x * current.orientation_x
+                + previous.orientation_y * current.orientation_y
+                + previous.orientation_z * current.orientation_z
+                + previous.orientation_w * current.orientation_w
+            )
+            dot = min(1.0, max(0.0, dot))
+            angular_rates.append((2.0 * math.acos(dot)) / delta)
+
+        mean_interval = sum(intervals) / len(intervals) if intervals else None
+        mean_speed = sum(speeds) / len(speeds) if speeds else None
+        mean_angular = sum(angular_rates) / len(angular_rates) if angular_rates else None
+        return AssetPoseQualityOut(
+            generated_at=now,
+            asset_id=normalized_id,
+            window_start=window_start,
+            lookback_hours=lookback_hours,
+            sample_limit=limit,
+            min_quality=min_quality,
+            max_speed_threshold_mps=max_speed_mps,
+            sample_count=len(rows),
+            valid_timestamp_count=len(valid),
+            invalid_timestamp_count=invalid_timestamp_count,
+            truncated=truncated,
+            mean_quality=mean_quality,
+            below_quality_threshold_count=below_quality_count,
+            frame_counts=frame_counts,
+            frame_transition_count=frame_transitions,
+            interval_count=len(intervals),
+            mean_interval_seconds=mean_interval,
+            max_interval_seconds=max(intervals) if intervals else None,
+            speed_sample_count=len(speeds),
+            mean_speed_mps=mean_speed,
+            max_speed_mps=max(speeds) if speeds else None,
+            above_speed_threshold_count=sum(1 for value in speeds if value > max_speed_mps),
+            angular_rate_sample_count=len(angular_rates),
+            mean_angular_rate_rad_s=mean_angular,
+            max_angular_rate_rad_s=max(angular_rates) if angular_rates else None,
+            interpretation=(
+                "Descriptive pose-stream consistency only. Same-frame displacement and quaternion changes are calculated "
+                "between positive-time intervals with quality at or above the selected threshold. No localization "
+                "accuracy, calibrated alarm or physical safety condition is inferred."
+            ),
+        )
     @app.get(
         "/v1/assets/{asset_id}/digital-twin",
         response_model=AssetDigitalTwinOut,
@@ -1778,6 +2327,198 @@ def create_app(
             "token_disclosure": "shown_once",
         }
 
+    @app.get(
+        "/v1/device-credentials",
+        dependencies=[Depends(require_api_key)],
+    )
+    def list_device_credentials(
+        device_id: str | None = Query(default=None, min_length=1, max_length=128),
+        site_id: str | None = Query(default=None, min_length=1, max_length=128),
+        asset_id: str | None = Query(default=None, min_length=36, max_length=36),
+        status_filter: str | None = Query(
+            default=None,
+            alias="status",
+            pattern="^(active|revoked|expired)$",
+        ),
+        limit: int = Query(default=50, ge=1, le=200),
+        offset: int = Query(default=0, ge=0, le=100000),
+        session: Session = Depends(session_dependency),
+    ):
+        """List credential metadata only; secrets and token digests are never returned."""
+        filters = []
+        if device_id is not None:
+            filters.append(DeviceCredentialRow.device_id == device_id)
+        if site_id is not None:
+            filters.append(DeviceCredentialRow.site_id == site_id)
+        if asset_id is not None:
+            try:
+                asset_id = str(uuid.UUID(asset_id))
+            except ValueError as exc:
+                raise HTTPException(status_code=422, detail="asset_id must be a UUID") from exc
+            filters.append(DeviceCredentialRow.asset_id == asset_id)
+
+        now = _utc_now()
+        now_iso = now.isoformat()
+        if status_filter == "active":
+            filters.extend([
+                DeviceCredentialRow.revoked_at.is_(None),
+                DeviceCredentialRow.expires_at > now_iso,
+            ])
+        elif status_filter == "expired":
+            filters.extend([
+                DeviceCredentialRow.revoked_at.is_(None),
+                DeviceCredentialRow.expires_at <= now_iso,
+            ])
+        elif status_filter == "revoked":
+            filters.append(DeviceCredentialRow.revoked_at.is_not(None))
+
+        total = session.scalar(
+            select(func.count()).select_from(DeviceCredentialRow).where(*filters)
+        ) or 0
+        rows = list(session.scalars(
+            select(DeviceCredentialRow)
+            .where(*filters)
+            .order_by(DeviceCredentialRow.created_at.desc(), DeviceCredentialRow.credential_id)
+            .limit(limit)
+            .offset(offset)
+        ))
+        credentials = []
+        for row in rows:
+            if row.revoked_at is not None:
+                state = "revoked"
+            elif row.expires_at <= now_iso:
+                state = "expired"
+            else:
+                state = "active"
+            credentials.append({
+                "credential_id": row.credential_id,
+                "device_id": row.device_id,
+                "site_id": row.site_id,
+                "domain": row.domain,
+                "source_id": row.source_id,
+                "asset_id": row.asset_id,
+                "created_at": row.created_at,
+                "expires_at": row.expires_at,
+                "revoked_at": row.revoked_at,
+                "last_used_at": row.last_used_at,
+                "status": state,
+            })
+        return {
+            "generated_at": now_iso,
+            "total": total,
+            "limit": limit,
+            "offset": offset,
+            "credentials": credentials,
+        }
+
+    @app.post(
+        "/v1/device-credentials/{credential_id}/rotate",
+        dependencies=[Depends(require_api_key)],
+    )
+    def rotate_device_credential(
+        credential_id: str,
+        payload: DeviceCredentialRotateIn,
+        session: Session = Depends(session_dependency),
+    ):
+        """Atomically revoke one active credential and issue its scoped replacement."""
+        try:
+            normalized_id = str(uuid.UUID(credential_id))
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail="credential_id must be a UUID") from exc
+
+        previous = session.get(DeviceCredentialRow, normalized_id)
+        if previous is None:
+            raise HTTPException(status_code=404, detail="device credential not found")
+        if previous.revoked_at is not None:
+            raise HTTPException(status_code=409, detail="revoked device credentials cannot be rotated")
+        asset = session.get(AssetRow, previous.asset_id)
+        if asset is None or asset.status != "active":
+            raise HTTPException(status_code=409, detail="credentials cannot be rotated for an inactive asset")
+
+        now = _utc_now()
+        expires_at = payload.expires_at.astimezone(timezone.utc)
+        if expires_at <= now or expires_at > now + timedelta(days=365):
+            raise HTTPException(status_code=422, detail="replacement expiry must be within the next 365 days")
+
+        replacement_id = str(uuid.uuid4())
+        raw_token = secrets.token_urlsafe(32)
+        revoked_at = now.isoformat()
+
+        # Conditional UPDATE makes rotation single-winner under concurrent requests.
+        result = session.execute(
+            update(DeviceCredentialRow)
+            .where(
+                DeviceCredentialRow.credential_id == normalized_id,
+                DeviceCredentialRow.revoked_at.is_(None),
+            )
+            .values(revoked_at=revoked_at)
+        )
+        if result.rowcount != 1:
+            session.rollback()
+            raise HTTPException(status_code=409, detail="device credential was already revoked or rotated")
+
+        replacement = DeviceCredentialRow(
+            credential_id=replacement_id,
+            device_id=previous.device_id,
+            site_id=previous.site_id,
+            domain=previous.domain,
+            source_id=previous.source_id,
+            asset_id=previous.asset_id,
+            token_sha256=hashlib.sha256(raw_token.encode("utf-8")).hexdigest(),
+            created_at=revoked_at,
+            expires_at=expires_at.isoformat(),
+            revoked_at=None,
+            last_used_at=None,
+        )
+        session.add(replacement)
+        session.add_all([
+            DeviceCredentialEventRow(
+                event_id=str(uuid.uuid4()),
+                credential_id=normalized_id,
+                event_type="revoked",
+                occurred_at=revoked_at,
+                details_json=json.dumps({
+                    "device_id": previous.device_id,
+                    "reason": "rotated",
+                    "replacement_credential_id": replacement_id,
+                }, sort_keys=True),
+            ),
+            DeviceCredentialEventRow(
+                event_id=str(uuid.uuid4()),
+                credential_id=replacement_id,
+                event_type="issued",
+                occurred_at=revoked_at,
+                details_json=json.dumps({
+                    "device_id": replacement.device_id,
+                    "site_id": replacement.site_id,
+                    "domain": replacement.domain,
+                    "source_id": replacement.source_id,
+                    "asset_id": replacement.asset_id,
+                    "expires_at": replacement.expires_at,
+                    "rotation_of": normalized_id,
+                }, sort_keys=True),
+            ),
+        ])
+        try:
+            session.commit()
+        except IntegrityError as exc:
+            session.rollback()
+            raise HTTPException(status_code=409, detail="credential rotation conflicted; retry after checking credential state") from exc
+
+        return {
+            "previous_credential_id": normalized_id,
+            "credential_id": replacement.credential_id,
+            "device_id": replacement.device_id,
+            "site_id": replacement.site_id,
+            "domain": replacement.domain,
+            "source_id": replacement.source_id,
+            "asset_id": replacement.asset_id,
+            "created_at": replacement.created_at,
+            "expires_at": replacement.expires_at,
+            "device_token": raw_token,
+            "token_disclosure": "shown_once",
+        }
+
     @app.post(
         "/v1/device-credentials/{credential_id}/revoke",
         dependencies=[Depends(require_api_key)],
@@ -2000,6 +2741,70 @@ def create_app(
             observations=ordered,
         )
 
+    @app.post(
+        "/v1/device-poses",
+        response_model=AssetPoseSampleOut,
+        status_code=status.HTTP_201_CREATED,
+    )
+    def ingest_device_pose(
+        payload: DevicePoseIn,
+        response: Response,
+        credential: DeviceCredentialRow = Depends(require_device_credential),
+        session: Session = Depends(session_dependency),
+    ):
+        """Persist a device-authenticated spatial pose for its bound asset."""
+        asset = _resolve_active_asset(
+            session, credential.asset_id,
+            domain=Domain(credential.domain), source_id=credential.source_id,
+        )
+        if asset is None or asset.site_id != credential.site_id:
+            raise HTTPException(status_code=409, detail="device credential asset scope is no longer valid")
+        existing = session.get(AssetPoseSampleRow, payload.event_id)
+        if existing is not None:
+            if _device_pose_payload_matches(existing, credential, payload):
+                credential.last_used_at = _utc_now().isoformat()
+                session.commit()
+                response.status_code = status.HTTP_200_OK
+                return _asset_pose_out(existing)
+            raise HTTPException(status_code=409, detail="pose event_id already exists with different content")
+
+        pose = payload.spatial_pose
+        position = pose["position"]
+        orientation = pose["orientation"]
+        now = _utc_now().isoformat()
+        row = AssetPoseSampleRow(
+            event_id=payload.event_id,
+            asset_id=credential.asset_id,
+            credential_id=credential.credential_id,
+            device_id=credential.device_id,
+            site_id=credential.site_id,
+            domain=credential.domain,
+            source_id=credential.source_id,
+            frame_id=pose["frame_id"],
+            position_x=position["x"],
+            position_y=position["y"],
+            position_z=position["z"],
+            orientation_x=orientation["x"],
+            orientation_y=orientation["y"],
+            orientation_z=orientation["z"],
+            orientation_w=orientation["w"],
+            observed_at=payload.observed_at.astimezone(timezone.utc).isoformat(),
+            received_at=now,
+            quality=payload.quality,
+        )
+        credential.last_used_at = now
+        session.add(row)
+        try:
+            session.commit()
+            session.refresh(row)
+        except IntegrityError as exc:
+            session.rollback()
+            existing = session.get(AssetPoseSampleRow, payload.event_id)
+            if existing is not None and _device_pose_payload_matches(existing, credential, payload):
+                response.status_code = status.HTTP_200_OK
+                return _asset_pose_out(existing)
+            raise HTTPException(status_code=409, detail="pose event_id already exists with different content") from exc
+        return _asset_pose_out(row)
     @app.post(
         "/v1/observations",
         response_model=ObservationOut,
@@ -3445,6 +4250,14 @@ def create_app(
             .where(Ros2MissionRow.simulation_only.is_(True))
             .group_by(Ros2MissionRow.status)
         ).all()
+        pose_stats = session.execute(
+            select(
+                func.count(AssetPoseSampleRow.event_id),
+                func.count(func.distinct(AssetPoseSampleRow.asset_id)),
+                func.avg(AssetPoseSampleRow.quality),
+            )
+        ).one()
+        pose_sample_count, pose_asset_count, pose_mean_quality = pose_stats
         telemetry_stats = session.execute(
             select(
                 func.count(Nav2MissionTelemetryRow.telemetry_id),
@@ -3533,6 +4346,20 @@ def create_app(
             lines.append(f'bari_pi_simulated_missions_by_status{{status="{status_name}"}} {status_counts.pop(status_name, 0)}')
         other_count = sum(status_counts.values())
         lines.append(f'bari_pi_simulated_missions_by_status{{status="other"}} {other_count}')
+        lines.extend([
+            "# HELP bari_pi_asset_pose_samples_total Persisted device-authenticated spatial pose samples.",
+            "# TYPE bari_pi_asset_pose_samples_total gauge",
+            f"bari_pi_asset_pose_samples_total {pose_sample_count or 0}",
+            "# HELP bari_pi_assets_with_pose_total Canonical assets with at least one persisted device pose sample.",
+            "# TYPE bari_pi_assets_with_pose_total gauge",
+            f"bari_pi_assets_with_pose_total {pose_asset_count or 0}",
+        ])
+        if pose_mean_quality is not None:
+            lines.extend([
+                "# HELP bari_pi_asset_pose_quality_mean Mean quality value across persisted pose samples.",
+                "# TYPE bari_pi_asset_pose_quality_mean gauge",
+                f"bari_pi_asset_pose_quality_mean {float(pose_mean_quality):.12g}",
+            ])
         lines.extend([
             "# HELP bari_pi_nav2_telemetry_samples_total Persisted Nav2 telemetry samples for simulation missions.",
             "# TYPE bari_pi_nav2_telemetry_samples_total gauge",

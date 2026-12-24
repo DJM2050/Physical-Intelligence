@@ -7,7 +7,7 @@ import signal
 import threading
 
 from .edge_mqtt import PahoMQTTEdgeSubscriber
-from .mqtt_gateway import HttpObservationSink
+from .mqtt_gateway import HttpObservationSink, MQTTObservationGateway
 from .outbox import DurableObservationOutbox
 
 
@@ -47,9 +47,19 @@ def main() -> None:
         format="%(asctime)s %(levelname)s %(name)s %(message)s",
     )
     logger = logging.getLogger("bari_pi.edge_mqtt_runner")
+    api_key = os.getenv("BARI_PI_API_KEY", "").strip() or None
+    device_token = os.getenv("BARI_PI_DEVICE_TOKEN", "").strip() or None
+    if bool(api_key) == bool(device_token):
+        raise RuntimeError("configure exactly one of BARI_PI_API_KEY or BARI_PI_DEVICE_TOKEN")
+    topic_filter = os.getenv(
+        "BARI_PI_MQTT_TOPIC_FILTER", "bari/v1/observations/+/+"
+    ).strip()
+    if device_token and "+" in topic_filter:
+        raise RuntimeError("device-token mode requires an exact single-asset BARI_PI_MQTT_TOPIC_FILTER")
     api_sink = HttpObservationSink(
         base_url=_required("BARI_PI_API_BASE_URL"),
-        api_key=_required("BARI_PI_API_KEY"),
+        api_key=api_key,
+        device_token=device_token,
         timeout_seconds=_float("BARI_PI_API_TIMEOUT_SECONDS", 5.0, 1.0, 10.0),
     )
     username = os.getenv("BARI_PI_MQTT_USERNAME")
@@ -70,6 +80,10 @@ def main() -> None:
     keepalive = _integer("BARI_PI_MQTT_KEEPALIVE", 60, 10, 3600)
 
     with DurableObservationOutbox(outbox_path, max_events=max_events) as outbox:
+        gateway = MQTTObservationGateway(
+            outbox.enqueue,
+            require_asset_id=bool(device_token),
+        )
         subscriber = PahoMQTTEdgeSubscriber(
             host=host,
             port=port,
@@ -81,7 +95,9 @@ def main() -> None:
             password=password,
             qos=qos,
             keepalive=keepalive,
+            topic_filter=topic_filter,
             outbox=outbox,
+            gateway=gateway,
             logger=logger,
         )
         stop = threading.Event()

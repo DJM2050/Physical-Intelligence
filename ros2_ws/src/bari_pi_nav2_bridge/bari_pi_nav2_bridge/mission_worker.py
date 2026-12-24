@@ -13,9 +13,9 @@ from nav2_msgs.action import NavigateToPose
 from rclpy.action import ActionClient
 from rclpy.node import Node
 
-from .api_client import BARIAPIClient, BARIAPIError
+from .api_client import BARIAPIClient, BARIAPIError, BARIAPIDevicePoseClient
 from .mission_protocol import Nav2Mission
-from .telemetry import nav2_feedback_to_payload
+from .telemetry import nav2_feedback_to_device_pose_payload, nav2_feedback_to_payload
 
 
 class BARI_PI_Nav2MissionWorker(Node):
@@ -50,6 +50,16 @@ class BARI_PI_Nav2MissionWorker(Node):
 
         self.worker_id = f"{socket.gethostname()}-{os.getpid()}"[:128]
         self.api = BARIAPIClient(api_base_url, api_key)
+        pose_token = os.getenv("BARI_PI_DEVICE_POSE_TOKEN", "").strip()
+        self.pose_api = BARIAPIDevicePoseClient(api_base_url, pose_token) if pose_token else None
+        self.pose_quality = 1.0
+        if self.pose_api is not None:
+            try:
+                self.pose_quality = float(os.getenv("BARI_PI_DEVICE_POSE_QUALITY", "1.0"))
+            except ValueError as exc:
+                raise ValueError("BARI_PI_DEVICE_POSE_QUALITY must be numeric") from exc
+            if not math.isfinite(self.pose_quality) or not 0.0 <= self.pose_quality <= 1.0:
+                raise ValueError("BARI_PI_DEVICE_POSE_QUALITY must be between 0 and 1")
         self.nav_client = ActionClient(self, NavigateToPose, self.action_name)
         self.active_mission_id: str | None = None
         self.telemetry_interval_seconds = telemetry_interval
@@ -144,6 +154,19 @@ class BARI_PI_Nav2MissionWorker(Node):
             # Telemetry is observability data: a reporting fault must not alter
             # the navigation action or be mistaken for a safety interlock.
             self.get_logger().warning(f"Nav2 telemetry sample was not persisted: {exc}")
+
+        if self.pose_api is not None:
+            try:
+                pose_payload = nav2_feedback_to_device_pose_payload(
+                    feedback_message.feedback,
+                    event_id=f"{mission_id}:{self.telemetry_sequence}",
+                    quality=self.pose_quality,
+                )
+                self.pose_api.record_pose(pose_payload)
+            except (BARIAPIError, ValueError) as exc:
+                # Pose projection is optional observation only; never let it
+                # affect Nav2 action execution or imply a motion safety check.
+                self.get_logger().warning(f"Nav2 asset pose sample was not persisted: {exc}")
 
     def _on_goal_response(self, mission: Nav2Mission, future) -> None:
         try:

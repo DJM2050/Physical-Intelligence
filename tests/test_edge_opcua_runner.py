@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 
 from bari_pi.core import Domain
-from bari_pi.edge_opcua_runner import _load_mappings
+from bari_pi.edge_opcua_runner import _load_mappings, _validate_device_token_mappings
 
 
 class OpcUaNodeMapLoaderTests(unittest.TestCase):
@@ -54,6 +54,35 @@ class OpcUaNodeMapLoaderTests(unittest.TestCase):
             with self.subTest(payload=payload):
                 with self.assertRaises(RuntimeError):
                     _load_mappings(self.write(payload))
+
+    def test_device_token_requires_every_mapping_to_share_one_asset_scope(self):
+        base = {
+            "node_id": "ns=2;s=Site01/Cabinet17/Temperature",
+            "domain": "telecom",
+            "source_id": "CABINET-17",
+            "metric": "cabinet_temperature",
+            "unit": "celsius",
+            "asset_id": "11111111-1111-4111-8111-111111111111",
+        }
+        valid = _load_mappings(self.write([base, {
+            **base,
+            "node_id": "ns=2;s=Site01/Cabinet17/Humidity",
+            "metric": "cabinet_humidity",
+        }]))
+        _validate_device_token_mappings(valid)
+
+        missing_asset = _load_mappings(self.write([{key: value for key, value in base.items() if key != "asset_id"}]))
+        with self.assertRaises(RuntimeError):
+            _validate_device_token_mappings(missing_asset)
+
+        mixed_scope = _load_mappings(self.write([base, {
+            **base,
+            "node_id": "ns=2;s=Site01/Cabinet18/Temperature",
+            "source_id": "CABINET-18",
+            "asset_id": "22222222-2222-4222-8222-222222222222",
+        }]))
+        with self.assertRaises(RuntimeError):
+            _validate_device_token_mappings(mixed_scope)
 
     def test_rejects_non_json_oversized_and_non_array_files(self):
         self.path.write_text("{invalid", encoding="utf-8")

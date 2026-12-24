@@ -1,0 +1,128 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="690" viewBox="0 0 1440 690" role="img" aria-labelledby="title desc">
+  <title id="title">BARI Physical Intelligence platform overview</title>
+  <desc id="desc">A simulation-first platform connecting edge systems, a governed intelligence core, digital twin and operator workflows across robotics, telecom and facilities.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#081525"/><stop offset=".55" stop-color="#0d2034"/><stop offset="1" stop-color="#102b40"/>
+    </linearGradient>
+    <linearGradient id="cyan" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#67e8f9"/><stop offset="1" stop-color="#22a6c8"/></linearGradient>
+    <linearGradient id="violet" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#a78bfa"/><stop offset="1" stop-color="#6d75df"/></linearGradient>
+    <linearGradient id="green" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#6ee7b7"/><stop offset="1" stop-color="#16a77a"/></linearGradient>
+    <linearGradient id="blue" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#93c5fd"/><stop offset="1" stop-color="#4b83d5"/></linearGradient>
+    <filter id="glow" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="12" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <pattern id="grid" width="36" height="36" patternUnits="userSpaceOnUse"><path d="M36 0H0V36" fill="none" stroke="#84a4bd" stroke-opacity=".09" stroke-width="1"/></pattern>
+  </defs>
+  <rect width="1440" height="690" rx="28" fill="url(#bg)"/>
+  <rect width="1440" height="690" rx="28" fill="url(#grid)"/>
+  <circle cx="1270" cy="75" r="170" fill="#1a96b4" opacity=".08"/>
+  <circle cx="150" cy="640" r="250" fill="#806de5" opacity=".07"/>
+  <g font-family="Inter,Segoe UI,Arial,sans-serif">
+    <text x="76" y="82" fill="#67e8f9" font-size="15" font-weight="700" letter-spacing="4">BARI TECHNOLOGIES / ENGINEERING PLATFORM</text>
+    <text x="76" y="145" fill="#f1f6fb" font-size="47" font-weight="750" letter-spacing="-1.5">PHYSICAL INTELLIGENCE</text>
+    <text x="78" y="184" fill="#a8bdce" font-size="19">Sense infrastructure. Understand state. Coordinate action. Preserve evidence.</text>
+    <g transform="translate(1150 76)">
+      <path d="M0 23 22 0h34l22 23v34L56 80H22L0 57Z" fill="none" stroke="url(#cyan)" stroke-width="3"/>
+      <path d="M20 40h38M39 21v38" stroke="#dffaff" stroke-width="4" stroke-linecap="round"/>
+      <circle cx="69" cy="13" r="6" fill="#67e8f9" filter="url(#glow)"/>
+    </g>
+    <g transform="translate(76 245)">
+      <rect width="280" height="300" rx="20" fill="#122b40" stroke="#2a526c" stroke-width="1.5"/>
+      <text x="24" y="40" fill="#67e8f9" font-size="12" font-weight="700" letter-spacing="2">01 / EDGE &amp; PERCEPTION</text>
+      <g transform="translate(24 70)">
+        <rect width="232" height="54" rx="11" fill="#183b52" stroke="#39718b"/>
+        <circle cx="28" cy="27" r="12" fill="url(#cyan)"/>
+        <path d="M21 27h14M28 20v14" stroke="#082338" stroke-width="2" stroke-linecap="round"/>
+        <text x="52" y="24" fill="#edf8fc" font-size="14" font-weight="650">Sensors &amp; gateways</text>
+        <text x="52" y="41" fill="#91adc0" font-size="10">MQTT · OPC UA · telemetry</text>
+      </g>
+      <g transform="translate(24 137)">
+        <rect width="232" height="54" rx="11" fill="#183b52" stroke="#39718b"/>
+        <circle cx="28" cy="27" r="12" fill="url(#blue)"/>
+        <path d="M20 30 25 24l5 4 6-9" fill="none" stroke="#082338" stroke-width="2"/>
+        <text x="52" y="24" fill="#edf8fc" font-size="14" font-weight="650">Vision &amp; robotics</text>
+        <text x="52" y="41" fill="#91adc0" font-size="10">ONNX · detector contracts · Nav2</text>
+      </g>
+      <g transform="translate(24 204)">
+        <rect width="232" height="54" rx="11" fill="#183b52" stroke="#39718b"/>
+        <circle cx="28" cy="27" r="12" fill="url(#green)"/>
+        <path d="M19 29h18M23 23h10M23 35h10" stroke="#082338" stroke-width="2" stroke-linecap="round"/>
+        <text x="52" y="24" fill="#edf8fc" font-size="14" font-weight="650">Durable edge buffer</text>
+        <text x="52" y="41" fill="#91adc0" font-size="10">SQLite outbox · retries · replay</text>
+      </g>
+    </g>
+    <g transform="translate(414 245)">
+      <rect width="318" height="300" rx="20" fill="#132c47" stroke="#45618d" stroke-width="1.5"/>
+      <text x="24" y="40" fill="#a9a0ff" font-size="12" font-weight="700" letter-spacing="2">02 / INTELLIGENCE CORE</text>
+      <g transform="translate(24 70)">
+        <rect width="270" height="54" rx="11" fill="#202f55" stroke="#625aa2"/>
+        <circle cx="28" cy="27" r="12" fill="url(#violet)"/>
+        <path d="M21 27h14M28 20v14" stroke="#171b43" stroke-width="2" stroke-linecap="round"/>
+        <text x="52" y="24" fill="#f3f1ff" font-size="14" font-weight="650">Validated API contracts</text>
+        <text x="52" y="41" fill="#aab0d4" font-size="10">Auth · bounds · idempotency</text>
+      </g>
+      <g transform="translate(24 137)">
+        <rect width="270" height="54" rx="11" fill="#202f55" stroke="#625aa2"/>
+        <circle cx="28" cy="27" r="12" fill="url(#violet)"/>
+        <path d="M21 33 28 20l7 13Z" fill="none" stroke="#171b43" stroke-width="2"/>
+        <text x="52" y="24" fill="#f3f1ff" font-size="14" font-weight="650">Twin &amp; evaluation</text>
+        <text x="52" y="41" fill="#aab0d4" font-size="10">Rules · anomalies · vision findings</text>
+      </g>
+      <g transform="translate(24 204)">
+        <rect width="270" height="54" rx="11" fill="#202f55" stroke="#625aa2"/>
+        <circle cx="28" cy="27" r="12" fill="url(#violet)"/>
+        <path d="M22 21h12v12H22zM25 18v6M31 30v6" fill="none" stroke="#171b43" stroke-width="2"/>
+        <text x="52" y="24" fill="#f3f1ff" font-size="14" font-weight="650">Policy &amp; evidence</text>
+        <text x="52" y="41" fill="#aab0d4" font-size="10">Human review · audit · simulation</text>
+      </g>
+    </g>
+    <g transform="translate(790 245)">
+      <rect width="250" height="300" rx="20" fill="#12383b" stroke="#2c756c" stroke-width="1.5"/>
+      <text x="24" y="40" fill="#6ee7b7" font-size="12" font-weight="700" letter-spacing="2">03 / DIGITAL TWIN</text>
+      <g transform="translate(32 78)">
+        <path d="M92 0 174 45v92l-82 47L10 137V45Z" fill="#154e4d" stroke="#4ab99a" stroke-width="2"/>
+        <path d="m92 0 0 92m82-47-82 47-82-47m82 47v92" fill="none" stroke="#6ee7b7" stroke-width="2"/>
+        <circle cx="92" cy="92" r="16" fill="#6ee7b7" filter="url(#glow)"/>
+        <circle cx="10" cy="45" r="6" fill="#67e8f9"/><circle cx="174" cy="45" r="6" fill="#93c5fd"/><circle cx="92" cy="184" r="6" fill="#a78bfa"/>
+      </g>
+      <text x="125" y="255" text-anchor="middle" fill="#e5fff6" font-size="14" font-weight="650">Asset · spatial · mission state</text>
+      <text x="125" y="276" text-anchor="middle" fill="#9bc9bc" font-size="10">Latest source · frame · history</text>
+    </g>
+    <g transform="translate(1098 245)">
+      <rect width="266" height="300" rx="20" fill="#182c43" stroke="#44648c" stroke-width="1.5"/>
+      <text x="24" y="40" fill="#93c5fd" font-size="12" font-weight="700" letter-spacing="2">04 / OPERATIONS</text>
+      <g transform="translate(24 75)">
+        <rect width="218" height="52" rx="11" fill="#203b59" stroke="#527ba7"/>
+        <circle cx="28" cy="26" r="11" fill="url(#blue)"/>
+        <path d="M20 26h16M28 18v16" stroke="#10243a" stroke-width="2"/>
+        <text x="50" y="24" fill="#eff7ff" font-size="13" font-weight="650">Operator console</text>
+        <text x="50" y="40" fill="#9fb8d0" font-size="10">Asset &amp; spatial inspection</text>
+      </g>
+      <g transform="translate(24 141)">
+        <rect width="218" height="52" rx="11" fill="#203b59" stroke="#527ba7"/>
+        <circle cx="28" cy="26" r="11" fill="url(#green)"/>
+        <path d="M22 30V22m6 8V18m6 12v-5" stroke="#10243a" stroke-width="2"/>
+        <text x="50" y="24" fill="#eff7ff" font-size="13" font-weight="650">Metrics &amp; dashboards</text>
+        <text x="50" y="40" fill="#9fb8d0" font-size="10">Prometheus · Grafana</text>
+      </g>
+      <g transform="translate(24 207)">
+        <rect width="218" height="52" rx="11" fill="#203b59" stroke="#527ba7"/>
+        <circle cx="28" cy="26" r="11" fill="url(#violet)"/>
+        <path d="M23 26h10M28 21v10" stroke="#10243a" stroke-width="2"/>
+        <text x="50" y="24" fill="#eff7ff" font-size="13" font-weight="650">Governed workflows</text>
+        <text x="50" y="40" fill="#9fb8d0" font-size="10">Review · release · evidence</text>
+      </g>
+    </g>
+    <g fill="none" stroke-width="3" stroke-linecap="round">
+      <path d="M356 395H414" stroke="#67e8f9"/><path d="M732 395H790" stroke="#a78bfa"/><path d="M1040 395H1098" stroke="#6ee7b7"/>
+      <path d="m400 386 14 9-14 9" stroke="#67e8f9"/><path d="m776 386 14 9-14 9" stroke="#a78bfa"/><path d="m1084 386 14 9-14 9" stroke="#6ee7b7"/>
+    </g>
+    <g transform="translate(76 594)">
+      <rect width="1288" height="48" rx="12" fill="#0b1c2c" stroke="#34536d"/>
+      <text x="24" y="29" fill="#9fb8cb" font-size="12" font-weight="650" letter-spacing="1">SHARED DOMAINS</text>
+      <rect x="190" y="10" width="180" height="28" rx="14" fill="#173e5a"/><text x="280" y="29" fill="#bdeeff" text-anchor="middle" font-size="12">ROBOTICS</text>
+      <rect x="390" y="10" width="180" height="28" rx="14" fill="#302b56"/><text x="480" y="29" fill="#ddd7ff" text-anchor="middle" font-size="12">TELECOM</text>
+      <rect x="590" y="10" width="180" height="28" rx="14" fill="#1b4a42"/><text x="680" y="29" fill="#c9ffea" text-anchor="middle" font-size="12">FACILITIES</text>
+      <text x="1260" y="29" text-anchor="end" fill="#8199ae" font-size="11">SIMULATION-FIRST · HUMAN-GOVERNED · EVIDENCE-LED</text>
+    </g>
+  </g>
+</svg>
