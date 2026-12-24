@@ -10,7 +10,7 @@ import hashlib
 import hmac
 import json
 import secrets
-from typing import Any
+from typing import Any, Literal
 import math
 import os
 from pathlib import Path
@@ -33,6 +33,7 @@ from .digital_twin import DigitalTwinProjector
 from .scenarios import build_scenario
 from .robotics_sim import GridPoint, MissionStatus, plan_navigation
 from .vision import BoundingBox, Detection, InspectionFrame, evaluate_inspection
+from .spatial import parse_spatial_pose
 
 
 class AssetCreateIn(BaseModel):
@@ -61,6 +62,7 @@ class AssetCreateIn(BaseModel):
     @classmethod
     def location_must_be_bounded_json(cls, value: dict[str, Any]) -> dict[str, Any]:
         _validate_asset_json_object(value, 4096, "location")
+        parse_spatial_pose(value)
         return value
 
     @field_validator("metadata")
@@ -94,6 +96,7 @@ class AssetUpdateIn(BaseModel):
     def location_must_be_bounded_json(cls, value: dict[str, Any] | None) -> dict[str, Any] | None:
         if value is not None:
             _validate_asset_json_object(value, 4096, "location")
+            parse_spatial_pose(value)
         return value
 
     @field_validator("metadata")
@@ -138,6 +141,54 @@ class AssetListOut(BaseModel):
     offset: int
     assets: list[AssetOut]
 
+
+class SpatialPositionOut(BaseModel):
+    x: float
+    y: float
+    z: float
+
+
+class SpatialOrientationOut(BaseModel):
+    x: float
+    y: float
+    z: float
+    w: float
+
+
+class SpatialPoseOut(BaseModel):
+    frame_id: str
+    position: SpatialPositionOut
+    orientation: SpatialOrientationOut
+
+
+class SpatialSceneAssetOut(BaseModel):
+    asset_id: str
+    domain: str
+    site_id: str
+    asset_tag: str
+    name: str
+    asset_type: str
+    parent_asset_id: str | None
+    status: str
+    placement_status: Literal["placed", "unplaced", "different_frame", "invalid"]
+    declared_frame_id: str | None
+    spatial_pose: SpatialPoseOut | None
+
+
+class SpatialSceneOut(BaseModel):
+    generated_at: datetime
+    site_id: str
+    frame_id: str
+    include_retired: bool
+    total: int
+    limit: int
+    offset: int
+    returned_count: int
+    placed_count: int
+    unplaced_count: int
+    different_frame_count: int
+    invalid_pose_count: int
+    assets: list[SpatialSceneAssetOut]
 
 class AssetChangeOut(BaseModel):
     event_id: str
@@ -977,7 +1028,7 @@ def create_app(
 
     app = FastAPI(
         title="BARI Physical Intelligence API",
-        version="0.16.0",
+        version="0.17.0",
         description="Governed observation, decision and simulation API. No physical actuation.",
     )
     app.state.engine = engine
