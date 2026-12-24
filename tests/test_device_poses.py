@@ -195,6 +195,59 @@ class DevicePoseApiTests(unittest.TestCase):
                     "invalid-quality-" + str(value), quality=value,
                 ))
                 self.assertEqual(response.status_code, 422, response.text)
+    def test_pose_quality_summarizes_same_frame_motion_and_sampling_gaps(self):
+        now = datetime.now(timezone.utc)
+        samples = [
+            self.pose_payload("quality-001", frame="site-map", x=0.0, observed_at=now - timedelta(seconds=9), quality=1.0),
+            self.pose_payload("quality-002", frame="site-map", x=4.0, observed_at=now - timedelta(seconds=7), quality=1.0),
+            self.pose_payload("quality-003", frame="site-map", x=10.0, observed_at=now - timedelta(seconds=4), quality=0.9),
+            self.pose_payload("quality-004", frame="robot-odom", x=100.0, observed_at=now - timedelta(seconds=2), quality=0.9),
+            self.pose_payload("quality-005", frame="robot-odom", x=104.0, observed_at=now - timedelta(seconds=1), quality=0.2),
+        ]
+        for payload in samples:
+            result = self.submit_pose(payload)
+            self.assertEqual(result.status_code, 201, result.text)
+
+        summary = self.client.get(
+            f"/v1/assets/{self.asset['asset_id']}/pose-quality?min_quality=0.8&max_speed_mps=1.9",
+            headers=self.admin,
+        )
+        self.assertEqual(summary.status_code, 200, summary.text)
+        data = summary.json()
+        self.assertEqual(data["sample_count"], 5)
+        self.assertEqual(data["valid_timestamp_count"], 5)
+        self.assertEqual(data["below_quality_threshold_count"], 1)
+        self.assertEqual(data["frame_counts"], {"site-map": 3, "robot-odom": 2})
+        self.assertEqual(data["frame_transition_count"], 1)
+        self.assertEqual(data["interval_count"], 2)
+        self.assertAlmostEqual(data["mean_interval_seconds"], 2.5)
+        self.assertAlmostEqual(data["mean_speed_mps"], 2.0)
+        self.assertAlmostEqual(data["max_speed_mps"], 2.0)
+        self.assertEqual(data["above_speed_threshold_count"], 2)
+        self.assertEqual(data["angular_rate_sample_count"], 2)
+        self.assertIsNotNone(data["mean_quality"])
+
+    def test_pose_quality_is_authenticated_bounded_and_empty_safe(self):
+        unauthorized = self.client.get(f"/v1/assets/{self.asset['asset_id']}/pose-quality")
+        self.assertEqual(unauthorized.status_code, 401)
+        empty = self.client.get(
+            f"/v1/assets/{self.asset['asset_id']}/pose-quality",
+            headers=self.admin,
+        )
+        self.assertEqual(empty.status_code, 200, empty.text)
+        self.assertEqual(empty.json()["sample_count"], 0)
+        self.assertIsNone(empty.json()["mean_speed_mps"])
+        self.assertIsNone(empty.json()["max_angular_rate_rad_s"])
+        oversized = self.client.get(
+            f"/v1/assets/{self.asset['asset_id']}/pose-quality?limit=5001",
+            headers=self.admin,
+        )
+        self.assertEqual(oversized.status_code, 422)
+        unknown = self.client.get(
+            "/v1/assets/00000000-0000-0000-0000-000000000001/pose-quality",
+            headers=self.admin,
+        )
+        self.assertEqual(unknown.status_code, 404)
     def test_pose_rejects_invalid_pose_and_retired_asset(self):
         invalid = self.pose_payload("pose-invalid-001")
         invalid["spatial_pose"]["orientation"] = {"x": 0.0, "y": 0.0, "z": 0.0, "w": 2.0}
