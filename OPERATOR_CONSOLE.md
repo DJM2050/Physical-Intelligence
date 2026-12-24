@@ -12,6 +12,10 @@ The local operator console is a read-only browser interface for the canonical as
 - Change the digital-twin lookback and stale-age display parameters.
 - Refresh or disconnect the session.
 
+## Visual overview and motion
+
+The console begins with a reference-flow graphic showing four architectural stages: Edge & Perception, Intelligence Core, Digital Twin and Governed Operations. The flow is an explanatory product overview, not a live telemetry indicator, service-health signal or execution trace. Its motion is deliberately subtle; the same stages remain legible when animation is disabled. The visual follows the repository [design system](docs/DESIGN_SYSTEM.md), including reduced-motion support.
+
 ## Spatial asset scene
 
 The console also exposes a read-only site spatial scene viewer. Enter a site ID and a declared coordinate frame (for example site-map) to call the authenticated site spatial-scene endpoint. The browser draws a dependency-free isometric canvas projection for assets whose declared pose frame exactly matches the selected frame. It lists unplaced assets, assets in other frames and invalid legacy pose data separately; those assets are not projected into the requested frame.
