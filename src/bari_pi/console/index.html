@@ -11,7 +11,13 @@
 <body>
   <header class="topbar">
     <div class="brand">
-      <div class="brand-mark" aria-hidden="true">B</div>
+      <div class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 40 40" focusable="false">
+          <path d="M20 2.8 35.2 11.4v17.2L20 37.2 4.8 28.6V11.4Z" fill="none" stroke="currentColor" stroke-width="1.8"/>
+          <path d="M12 20h16M20 12v16" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+          <circle cx="30" cy="9" r="3.2" fill="#63d5e6"/>
+        </svg>
+      </div>
       <div><strong>BARI PI</strong><span>PHYSICAL INTELLIGENCE</span></div>
     </div>
     <div class="topbar-right">
@@ -28,6 +34,78 @@
         <p class="muted">Site-scoped asset inventory, telemetry freshness, rules-based risk and inspection evidence.</p>
       </div>
       <div class="snapshot-meta" id="snapshot-meta">No snapshot loaded</div>
+    </section>
+
+    <section class="platform-overview" aria-labelledby="platform-flow-heading">
+      <div class="platform-overview-head">
+        <div>
+          <p class="eyebrow">REFERENCE ARCHITECTURE / SIGNAL-TO-EVIDENCE</p>
+          <h2 id="platform-flow-heading">From physical signal to trusted operational insight</h2>
+          <p class="platform-overview-copy">A connected engineering flow across perception, intelligence, digital-twin state and governed operations.</p>
+        </div>
+        <div class="platform-flow-legend" aria-label="Flow domains">
+          <span><i class="legend-dot edge"></i>Sense</span>
+          <span><i class="legend-dot intelligence"></i>Understand</span>
+          <span><i class="legend-dot twin"></i>Context</span>
+          <span><i class="legend-dot operations"></i>Review</span>
+        </div>
+      </div>
+      <div class="platform-flow-stage">
+        <svg id="platform-flow" viewBox="0 0 920 166" role="img" aria-labelledby="platform-flow-title platform-flow-desc">
+          <title id="platform-flow-title">Physical Intelligence processing flow</title>
+          <desc id="platform-flow-desc">Edge sensors and perception feed validated intelligence services, which project digital-twin state for governed operator review and evidence.</desc>
+          <defs>
+            <linearGradient id="flow-edge" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#67e8f9"/><stop offset="1" stop-color="#278eaf"/></linearGradient>
+            <linearGradient id="flow-intelligence" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#b8a0ff"/><stop offset="1" stop-color="#7168cb"/></linearGradient>
+            <linearGradient id="flow-twin" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#6ee7b7"/><stop offset="1" stop-color="#218c73"/></linearGradient>
+            <linearGradient id="flow-ops" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#93c5fd"/><stop offset="1" stop-color="#4b83d5"/></linearGradient>
+          </defs>
+          <path class="flow-line edge-line" d="M198 78H254"/>
+          <path class="flow-line intelligence-line" d="M420 78H476"/>
+          <path class="flow-line twin-line" d="M642 78H698"/>
+          <circle class="flow-particle particle-one" r="5" fill="#67e8f9"><animateMotion dur="5s" repeatCount="indefinite" path="M198 78H254"/></circle>
+          <circle class="flow-particle particle-two" r="5" fill="#b8a0ff"><animateMotion dur="5s" begin="-1.7s" repeatCount="indefinite" path="M420 78H476"/></circle>
+          <circle class="flow-particle particle-three" r="5" fill="#6ee7b7"><animateMotion dur="5s" begin="-3.3s" repeatCount="indefinite" path="M642 78H698"/></circle>
+          <g class="flow-node edge-node" transform="translate(18 24)">
+            <rect width="180" height="108" rx="15"/>
+            <circle class="node-orbit" cx="32" cy="34" r="16"/>
+            <path d="M23 34h18M32 25v18" class="node-symbol"/>
+            <text x="58" y="32" class="node-title">EDGE &amp; PERCEPTION</text>
+            <text x="20" y="68" class="node-caption">Sensors · MQTT · OPC UA</text>
+            <text x="20" y="86" class="node-caption">Vision · robot feedback</text>
+          </g>
+          <g class="flow-node intelligence-node" transform="translate(240 24)">
+            <rect width="180" height="108" rx="15"/>
+            <circle class="node-orbit" cx="32" cy="34" r="16"/>
+            <path d="M23 34h18M32 25v18" class="node-symbol"/>
+            <text x="58" y="32" class="node-title">INTELLIGENCE CORE</text>
+            <text x="20" y="68" class="node-caption">Validate · identity · persist</text>
+            <text x="20" y="86" class="node-caption">Rules · evaluation · audit</text>
+          </g>
+          <g class="flow-node twin-node" transform="translate(462 24)">
+            <rect width="180" height="108" rx="15"/>
+            <circle class="node-orbit" cx="32" cy="34" r="16"/>
+            <path d="M22 36 32 24l10 12-10 10Z" class="node-symbol"/>
+            <text x="58" y="32" class="node-title">DIGITAL TWIN</text>
+            <text x="20" y="68" class="node-caption">Asset · spatial · mission</text>
+            <text x="20" y="86" class="node-caption">Freshness · history · state</text>
+          </g>
+          <g class="flow-node operations-node" transform="translate(684 24)">
+            <rect width="218" height="108" rx="15"/>
+            <circle class="node-orbit" cx="32" cy="34" r="16"/>
+            <path d="M23 37v-7m9 7V23m9 14v-9" class="node-symbol"/>
+            <text x="58" y="32" class="node-title">GOVERNED OPERATIONS</text>
+            <text x="20" y="68" class="node-caption">Operator · workflows · review</text>
+            <text x="20" y="86" class="node-caption">Evidence · dashboards · replay</text>
+          </g>
+        </svg>
+      </div>
+      <div class="platform-overview-foot">
+        <span class="platform-domain robotics">ROBOTICS</span>
+        <span class="platform-domain telecom">TELECOM</span>
+        <span class="platform-domain facilities">FACILITIES</span>
+        <span class="platform-flow-note">SIMULATION-FIRST · HUMAN-GOVERNED · EVIDENCE-LED</span>
+      </div>
     </section>
 
     <section class="connect-card" aria-labelledby="connect-heading">
