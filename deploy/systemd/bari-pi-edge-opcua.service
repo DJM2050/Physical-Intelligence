@@ -1,0 +1,40 @@
+[Unit]
+Description=BARI Physical Intelligence Read-Only OPC UA Edge Collector
+Documentation=https://github.com/DJM2050/BARI_AI_ML_Agentic_Portfolio_v2.2.0
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=bari-pi-edge-opcua
+Group=bari-pi-edge-opcua
+EnvironmentFile=/etc/bari-pi/bari-pi-edge-opcua.env
+Environment=PYTHONDONTWRITEBYTECODE=1
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/opt/bari-pi/.venv/bin/bari-pi-edge-opcua
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=120
+UMask=0077
+StateDirectory=bari-pi-edge-opcua
+StateDirectoryMode=0700
+WorkingDirectory=/opt/bari-pi
+
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+RestrictRealtime=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+CapabilityBoundingSet=
+AmbientCapabilities=
+ReadOnlyPaths=/etc/bari-pi/certs /etc/bari-pi/opcua
+
+[Install]
+WantedBy=multi-user.target

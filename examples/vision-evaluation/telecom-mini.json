@@ -1,0 +1,97 @@
+{
+  "schema_version": 1,
+  "dataset_id": "synthetic-telecom-inspection-v1",
+  "domain": "telecom",
+  "model_id": "bari-vision-example",
+  "model_version": "0.1.0",
+  "ground_truth": [
+    {
+      "frame_id": "site01-frame-001",
+      "label": "corrosion",
+      "bounding_box": {
+        "x_min": 0.1,
+        "y_min": 0.15,
+        "x_max": 0.45,
+        "y_max": 0.7
+      }
+    },
+    {
+      "frame_id": "site01-frame-001",
+      "label": "damaged_cable",
+      "bounding_box": {
+        "x_min": 0.52,
+        "y_min": 0.2,
+        "x_max": 0.88,
+        "y_max": 0.62
+      }
+    },
+    {
+      "frame_id": "site01-frame-002",
+      "label": "missing_hardware",
+      "bounding_box": {
+        "x_min": 0.34,
+        "y_min": 0.22,
+        "x_max": 0.58,
+        "y_max": 0.54
+      }
+    }
+  ],
+  "predictions": [
+    {
+      "frame_id": "site01-frame-001",
+      "label": "corrosion",
+      "confidence": 0.95,
+      "bounding_box": {
+        "x_min": 0.1,
+        "y_min": 0.15,
+        "x_max": 0.45,
+        "y_max": 0.7
+      }
+    },
+    {
+      "frame_id": "site01-frame-001",
+      "label": "damaged_cable",
+      "confidence": 0.82,
+      "bounding_box": {
+        "x_min": 0.53,
+        "y_min": 0.2,
+        "x_max": 0.88,
+        "y_max": 0.62
+      }
+    },
+    {
+      "frame_id": "site01-frame-002",
+      "label": "missing_hardware",
+      "confidence": 0.76,
+      "bounding_box": {
+        "x_min": 0.34,
+        "y_min": 0.22,
+        "x_max": 0.58,
+        "y_max": 0.54
+      }
+    },
+    {
+      "frame_id": "site01-frame-003",
+      "label": "corrosion",
+      "confidence": 0.99,
+      "bounding_box": {
+        "x_min": 0.1,
+        "y_min": 0.1,
+        "x_max": 0.4,
+        "y_max": 0.5
+      }
+    },
+    {
+      "frame_id": "site01-frame-001",
+      "label": "corrosion",
+      "confidence": 0.2,
+      "bounding_box": {
+        "x_min": 0.1,
+        "y_min": 0.15,
+        "x_max": 0.45,
+        "y_max": 0.7
+      }
+    }
+  ],
+  "model_artifact_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+}

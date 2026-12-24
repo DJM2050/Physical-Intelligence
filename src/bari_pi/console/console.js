@@ -1,0 +1,496 @@
+(() => {
+  "use strict";
+
+  let apiKey = "";
+  let selectedAssetId = "";
+  let twinRequest = 0;
+  let inventory = [];
+  let inventoryOffset = 0;
+  const pageSize = 100;
+  let inventorySummary = { total: 0, active: 0, retired: 0 };
+
+  const el = (id) => document.getElementById(id);
+  const status = (message, connected = false) => {
+    el("connection-status").textContent = message;
+    el("connection-status").classList.toggle("is-connected", connected);
+  };
+
+  function setControls(enabled) {
+    for (const id of [
+      "disconnect-button", "refresh-button", "domain-filter", "status-filter",
+      "lookback-hours", "stale-minutes", "baseline-hours", "anomaly-threshold",
+    ]) el(id).disabled = !enabled;
+    el("connect-button").disabled = enabled;
+  }
+
+  function showError(message) {
+    const node = el("connection-error");
+    node.textContent = message;
+    node.hidden = !message;
+  }
+
+  async function api(path) {
+    const response = await fetch(path, {
+      method: "GET",
+      headers: { "X-API-Key": apiKey, "Accept": "application/json" },
+      credentials: "same-origin",
+      cache: "no-store",
+    });
+    if (response.status === 401) throw new Error("API key rejected. Verify the key and reconnect.");
+    if (!response.ok) {
+      let detail = "API request failed (" + response.status + ").";
+      try {
+        const payload = await response.json();
+        if (typeof payload.detail === "string") detail = payload.detail;
+      } catch (_) { /* Keep the generic error. */ }
+      throw new Error(detail);
+    }
+    return response.json();
+  }
+
+  function cell(text) {
+    const node = document.createElement("span");
+    node.textContent = text == null || text === "" ? "—" : String(text);
+    return node;
+  }
+
+  function renderAssets(rows, total) {
+    const target = el("asset-rows");
+    target.replaceChildren();
+    inventory = rows;
+    if (!rows.length) {
+      const row = document.createElement("tr");
+      const col = document.createElement("td");
+      col.colSpan = 4;
+      col.className = "empty-state";
+      col.textContent = "No assets match these filters.";
+      row.append(col);
+      target.append(row);
+    }
+    for (const asset of rows) {
+      const row = document.createElement("tr");
+      row.className = "asset-row" + (asset.asset_id === selectedAssetId ? " selected" : "");
+      row.tabIndex = 0;
+      row.setAttribute("role", "button");
+      row.setAttribute("aria-label", "Open " + asset.name);
+      const name = document.createElement("td");
+      const strong = document.createElement("strong");
+      strong.textContent = asset.name;
+      const tag = document.createElement("small");
+      tag.textContent = asset.asset_tag;
+      name.append(strong, tag);
+      const domain = document.createElement("td");
+      domain.append(cell(asset.domain));
+      const site = document.createElement("td");
+      site.append(cell(asset.site_id));
+      const lifecycle = document.createElement("td");
+      const badge = document.createElement("span");
+      badge.className = "lifecycle " + asset.status;
+      badge.textContent = asset.status;
+      lifecycle.append(badge);
+      row.append(name, domain, site, lifecycle);
+      const selectAsset = () => loadTwin(asset.asset_id);
+      row.addEventListener("click", selectAsset);
+      row.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          selectAsset();
+        }
+      });
+      target.append(row);
+    }
+    el("summary-total").textContent = String(inventorySummary.total);
+    el("summary-active").textContent = String(inventorySummary.active);
+    el("summary-retired").textContent = String(inventorySummary.retired);
+    el("inventory-foot").textContent = "Showing " + rows.length + " of " + total + " assets matching the current filters.";
+    const page = Math.floor(inventoryOffset / pageSize) + 1;
+    const pages = Math.max(1, Math.ceil(total / pageSize));
+    el("page-info").textContent = "Page " + page + " of " + pages;
+    el("previous-page").disabled = !apiKey || inventoryOffset <= 0;
+    el("next-page").disabled = !apiKey || inventoryOffset + rows.length >= total;
+  }
+
+  async function loadAssets() {
+    const domain = el("domain-filter").value;
+    const lifecycle = el("status-filter").value;
+    const params = new URLSearchParams({ limit: String(pageSize), offset: String(inventoryOffset) });
+    const activeParams = new URLSearchParams({ limit: "1", offset: "0", status: "active" });
+    const retiredParams = new URLSearchParams({ limit: "1", offset: "0", status: "retired" });
+    for (const query of [params, activeParams, retiredParams]) {
+      if (domain) query.set("domain", domain);
+    }
+    if (lifecycle) params.set("status", lifecycle);
+    const [result, activeCount, retiredCount] = await Promise.all([
+      api("/v1/assets?" + params.toString()),
+      api("/v1/assets?" + activeParams.toString()),
+      api("/v1/assets?" + retiredParams.toString()),
+    ]);
+    inventorySummary = {
+      total: Number(activeCount.total || 0) + Number(retiredCount.total || 0),
+      active: Number(activeCount.total || 0),
+      retired: Number(retiredCount.total || 0),
+    };
+    renderAssets(result.assets || [], result.total || 0);
+    if (selectedAssetId && !inventory.some((asset) => asset.asset_id === selectedAssetId)) {
+      clearTwin();
+    }
+  }
+
+  function clearTwin() {
+    twinRequest += 1;
+    selectedAssetId = "";
+    el("detail-status").textContent = "No asset selected";
+    el("asset-identity").replaceChildren(cell("Select an asset from the inventory."));
+    el("metric-grid").replaceChildren(cell("No telemetry summary available."));
+    el("anomaly-count").textContent = "— candidates";
+    el("anomaly-results").textContent = "Select an asset to compare recent readings with its historical baseline.";
+    el("inspection-summary").replaceChildren(cell("Inspection evidence"), cell("—"));
+    el("child-assets").textContent = "Select an asset to view its hierarchy.";
+    el("asset-history").textContent = "Select an asset to view its change history.";
+    el("recent-observations").replaceChildren();
+    el("observations-count").textContent = "";
+    el("summary-risk").textContent = "—";
+    renderAssets(inventory, Number(el("summary-total").textContent || 0));
+  }
+
+  function riskClass(risk) {
+    return ["normal", "warning", "critical", "unknown"].includes(risk) ? risk : "unknown";
+  }
+
+  function renderTwin(report) {
+    selectedAssetId = report.asset.asset_id;
+    const asset = report.asset;
+    el("detail-status").textContent = asset.status;
+    el("detail-status").className = "status-pill " + asset.status;
+    const identity = el("asset-identity");
+    identity.replaceChildren();
+    const heading = document.createElement("h3");
+    heading.textContent = asset.name;
+    const detail = document.createElement("p");
+    detail.textContent = asset.asset_tag + " · " + asset.domain + " · " + asset.site_id;
+    const idText = document.createElement("small");
+    idText.textContent = "Asset ID: " + asset.asset_id;
+    identity.append(heading, detail, idText);
+
+    const metrics = el("metric-grid");
+    metrics.replaceChildren();
+    if (!(report.metrics || []).length) {
+      const empty = document.createElement("p");
+      empty.className = "empty-state";
+      empty.textContent = "No qualifying telemetry in this time window.";
+      metrics.append(empty);
+    }
+    for (const metric of report.metrics || []) {
+      const card = document.createElement("article");
+      card.className = "metric-card";
+      const top = document.createElement("div");
+      top.className = "metric-top";
+      const title = document.createElement("strong");
+      title.textContent = metric.metric;
+      const pill = document.createElement("span");
+      pill.className = "risk " + riskClass(metric.risk_level);
+      pill.textContent = metric.risk_level;
+      top.append(title, pill);
+      const current = document.createElement("div");
+      current.className = "metric-current";
+      current.textContent = Number(metric.latest_value).toLocaleString(undefined, { maximumFractionDigits: 3 }) + " " + metric.unit;
+      const range = document.createElement("p");
+      range.className = "metric-range";
+      range.textContent = "Min " + metric.minimum + " · Max " + metric.maximum + " · Mean " + Number(metric.mean).toFixed(2);
+      const samples = document.createElement("p");
+      samples.className = "metric-range";
+      samples.textContent = metric.sample_count + " samples · " + metric.freshness.replace("_", " ");
+      const recommendation = document.createElement("p");
+      recommendation.className = "metric-recommendation";
+      recommendation.textContent = metric.recommendation;
+      card.append(top, current, range, samples, recommendation);
+      metrics.append(card);
+    }
+
+    const critical = Number(report.risk_counts?.critical || 0);
+    const warning = Number(report.risk_counts?.warning || 0);
+    const unknown = Number(report.risk_counts?.unknown || 0);
+    const normal = Number(report.risk_counts?.normal || 0);
+    const risk = critical ? "critical" : warning ? "warning" : unknown ? "unknown" : "normal";
+    el("summary-risk").textContent = risk;
+    el("summary-risk").className = "risk-value " + risk;
+
+    const inspection = el("inspection-summary");
+    inspection.replaceChildren();
+    const label = document.createElement("span");
+    label.className = "summary-label";
+    label.textContent = "Inspection evidence";
+    const value = document.createElement("strong");
+    value.textContent = String(report.inspection_count) + " evaluations";
+    const last = document.createElement("span");
+    last.className = "muted";
+    last.textContent = report.latest_inspection_risk ? "Latest result: " + report.latest_inspection_risk : "No inspections recorded";
+    inspection.append(label, value, last);
+
+    el("twin-interpretation").textContent =
+      report.interpretation + " Metric groups: " + report.metric_count +
+      "; observations considered: " + report.observations_considered +
+      "; invalid timestamps: " + report.invalid_timestamp_count + ".";
+    el("snapshot-meta").textContent = "Snapshot " + new Date(report.generated_at).toLocaleString() +
+      " · " + report.lookback_hours + "h lookback · " + report.stale_after_minutes + "m stale threshold";
+    renderAssets(inventory, Number(el("summary-total").textContent || 0));
+  }
+
+  function renderChildren(rows) {
+    const target = el("child-assets");
+    target.replaceChildren();
+    if (!rows.length) {
+      const empty = document.createElement("p");
+      empty.className = "empty-state";
+      empty.textContent = "No direct child assets are registered.";
+      target.append(empty);
+      return;
+    }
+    for (const asset of rows) {
+      const item = document.createElement("div");
+      item.className = "related-item";
+      const details = document.createElement("div");
+      const name = document.createElement("strong");
+      name.textContent = asset.name;
+      const tag = document.createElement("small");
+      tag.textContent = asset.asset_tag + " · " + asset.asset_type + " · " + asset.status;
+      details.append(name, tag);
+      const open = document.createElement("button");
+      open.type = "button";
+      open.className = "button-secondary";
+      open.textContent = "Open";
+      open.addEventListener("click", () => loadTwin(asset.asset_id));
+      item.append(details, open);
+      target.append(item);
+    }
+  }
+
+  function renderHistory(rows) {
+    const target = el("asset-history");
+    target.replaceChildren();
+    if (!rows.length) {
+      const empty = document.createElement("p");
+      empty.className = "empty-state";
+      empty.textContent = "No lifecycle events have been recorded.";
+      target.append(empty);
+      return;
+    }
+    for (const event of rows) {
+      const item = document.createElement("div");
+      item.className = "history-item";
+      const heading = document.createElement("strong");
+      heading.textContent = event.event_type;
+      const occurred = document.createElement("small");
+      occurred.textContent = new Date(event.occurred_at).toLocaleString();
+      const changes = document.createElement("p");
+      changes.textContent = JSON.stringify(event.changes || {});
+      item.append(heading, occurred, changes);
+      target.append(item);
+    }
+  }
+
+  function renderRecentObservations(rows, total) {
+    const target = el("recent-observations");
+    target.replaceChildren();
+    if (!rows.length) {
+      const row = document.createElement("tr");
+      const empty = document.createElement("td");
+      empty.colSpan = 4;
+      empty.className = "empty-state";
+      empty.textContent = "No linked telemetry observations are available.";
+      row.append(empty);
+      target.append(row);
+      el("observations-count").textContent = "0 linked observations.";
+      return;
+    }
+    for (const observation of rows) {
+      const row = document.createElement("tr");
+      const observed = document.createElement("td");
+      observed.textContent = new Date(observation.observed_at).toLocaleString();
+      const metric = document.createElement("td");
+      metric.textContent = observation.metric;
+      const value = document.createElement("td");
+      value.textContent = String(observation.value) + " " + observation.unit;
+      const quality = document.createElement("td");
+      quality.textContent = Number(observation.quality).toFixed(2);
+      row.append(observed, metric, value, quality);
+      target.append(row);
+    }
+    el("observations-count").textContent = "Showing " + rows.length + " of " + total + " linked observations.";
+  }
+
+  function renderAnomalies(report) {
+    const target = el("anomaly-results");
+    target.replaceChildren();
+    const count = Number(report.anomaly_count || 0);
+    el("anomaly-count").textContent = count + " candidates";
+    if (!(report.metrics || []).length) {
+      const empty = document.createElement("p");
+      empty.className = "empty-state";
+      empty.textContent = "No qualifying telemetry is available in the selected baseline and current windows.";
+      target.append(empty);
+      return;
+    }
+    let insufficient = 0;
+    for (const metric of report.metrics) {
+      const card = document.createElement("article");
+      card.className = "anomaly-metric";
+      const heading = document.createElement("div");
+      heading.className = "anomaly-metric-heading";
+      const title = document.createElement("strong");
+      title.textContent = metric.metric + " (" + metric.unit + ")";
+      const state = document.createElement("span");
+      state.className = "risk " + (metric.baseline_status === "ready" ? (metric.anomaly_count ? "warning" : "normal") : "unknown");
+      state.textContent = metric.baseline_status === "ready" ? (metric.anomaly_count + " deviations") : "insufficient baseline";
+      heading.append(title, state);
+      const summary = document.createElement("p");
+      summary.className = "metric-range";
+      summary.textContent = metric.baseline_status === "ready"
+        ? metric.baseline_count + " baseline samples · median " + Number(metric.baseline_median).toFixed(3) +
+          " · " + metric.scale_method + " scale · " + metric.current_count + " current samples"
+        : metric.baseline_count + " baseline samples; " + metric.minimum_baseline_samples + " required.";
+      card.append(heading, summary);
+      if (metric.baseline_status !== "ready") insufficient += 1;
+      for (const anomaly of metric.anomalies || []) {
+        const item = document.createElement("div");
+        item.className = "anomaly-item";
+        const left = document.createElement("span");
+        left.textContent = new Date(anomaly.observed_at).toLocaleString() + " · " + anomaly.direction;
+        const right = document.createElement("strong");
+        right.textContent = Number(anomaly.value).toLocaleString(undefined, { maximumFractionDigits: 4 }) +
+          " " + metric.unit + (anomaly.score == null ? " · zero-variance deviation" : " · score " + Number(anomaly.score).toFixed(2));
+        item.append(left, right);
+        card.append(item);
+      }
+      target.append(card);
+    }
+    const footer = document.createElement("p");
+    footer.className = "table-foot";
+    footer.textContent = "Baseline " + report.baseline_hours + "h · current " + report.lookback_hours +
+      "h · threshold " + report.threshold + " · " + insufficient +
+      " metrics without sufficient baseline. Statistical screening only—not prediction, diagnosis or a safety alarm.";
+    target.append(footer);
+  }
+
+  async function loadRelated(assetId, requestId) {
+    const encoded = encodeURIComponent(assetId);
+    const baselineHours = el("baseline-hours").value;
+    const threshold = el("anomaly-threshold").value;
+    const lookback = el("lookback-hours").value;
+    const results = await Promise.allSettled([
+      api("/v1/assets/" + encoded + "/children?limit=100&offset=0"),
+      api("/v1/assets/" + encoded + "/history?limit=100"),
+      api("/v1/assets/" + encoded + "/observations?limit=20&offset=0"),
+      api("/v1/assets/" + encoded + "/anomalies?lookback_hours=" + lookback +
+        "&baseline_hours=" + baselineHours + "&minimum_baseline_samples=10&threshold=" +
+        threshold + "&min_quality=0.5"),
+    ]);
+    if (requestId !== twinRequest) return;
+    const [children, history, observations, anomalies] = results;
+    renderChildren(children.status === "fulfilled" ? children.value.assets || [] : []);
+    renderHistory(history.status === "fulfilled" ? history.value : []);
+    const observationResult = observations.status === "fulfilled" ? observations.value : { observations: [], total: 0 };
+    renderRecentObservations(observationResult.observations || [], observationResult.total || 0);
+    if (anomalies.status === "fulfilled") {
+      renderAnomalies(anomalies.value);
+    } else {
+      el("anomaly-count").textContent = "unavailable";
+      el("anomaly-results").textContent = "Anomaly screening is unavailable: " + (anomalies.reason?.message || "request failed");
+    }
+  }
+
+  async function loadTwin(assetId = selectedAssetId) {
+    if (!assetId || !apiKey) return;
+    const requestId = ++twinRequest;
+    const query = new URLSearchParams({
+      lookback_hours: el("lookback-hours").value,
+      stale_after_minutes: el("stale-minutes").value,
+    });
+    try {
+      status("Loading asset twin…", true);
+      const report = await api("/v1/assets/" + encodeURIComponent(assetId) + "/digital-twin?" + query.toString());
+      if (requestId !== twinRequest) return;
+      renderTwin(report);
+      await loadRelated(assetId, requestId);
+      if (requestId === twinRequest) status("Connected", true);
+    } catch (error) {
+      if (requestId !== twinRequest) return;
+      showError(error.message || "Unable to load asset digital twin.");
+      status("Request failed", false);
+    }
+  }
+
+  async function refresh() {
+    if (!apiKey) return;
+    try {
+      showError("");
+      await loadAssets();
+      if (selectedAssetId) await loadTwin(selectedAssetId);
+      status("Connected", true);
+      el("snapshot-meta").textContent = "Inventory refreshed " + new Date().toLocaleString();
+    } catch (error) {
+      showError(error.message || "Unable to refresh the asset inventory.");
+      status("Request failed", false);
+    }
+  }
+
+  el("connect-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    apiKey = el("api-key").value.trim();
+    if (!apiKey) return;
+    showError("");
+    try {
+      const result = await api("/v1/assets?limit=500&offset=0");
+      renderAssets(result.assets || [], result.total || 0);
+      setControls(true);
+      el("api-key").value = "";
+      el("api-key").placeholder = "Key held in memory until disconnect or page close";
+      status("Connected", true);
+      el("snapshot-meta").textContent = "Inventory loaded " + new Date().toLocaleString();
+      if (inventory.length) await loadTwin(inventory[0].asset_id);
+    } catch (error) {
+      apiKey = "";
+      el("api-key").value = "";
+      setControls(false);
+      showError(error.message || "Unable to connect to the BARI PI API.");
+      status("Disconnected", false);
+    }
+  });
+
+  el("disconnect-button").addEventListener("click", () => {
+    apiKey = "";
+    selectedAssetId = "";
+    twinRequest += 1;
+    inventory = [];
+    el("api-key").value = "";
+    el("api-key").placeholder = "Enter the BARI PI API key";
+    inventoryOffset = 0;
+    inventorySummary = { total: 0, active: 0, retired: 0 };
+    renderAssets([], 0);
+    clearTwin();
+    el("previous-page").disabled = true;
+    el("next-page").disabled = true;
+    el("page-info").textContent = "Page 1";
+    setControls(false);
+    showError("");
+    status("Disconnected", false);
+    el("snapshot-meta").textContent = "No snapshot loaded";
+  });
+
+  el("refresh-button").addEventListener("click", refresh);
+  el("domain-filter").addEventListener("change", () => { inventoryOffset = 0; refresh(); });
+  el("status-filter").addEventListener("change", () => { inventoryOffset = 0; refresh(); });
+  el("previous-page").addEventListener("click", () => {
+    inventoryOffset = Math.max(0, inventoryOffset - pageSize);
+    refresh();
+  });
+  el("next-page").addEventListener("click", () => {
+    inventoryOffset += pageSize;
+    refresh();
+  });
+  el("lookback-hours").addEventListener("change", () => loadTwin());
+  el("stale-minutes").addEventListener("change", () => loadTwin());
+  el("baseline-hours").addEventListener("change", () => loadTwin());
+  el("anomaly-threshold").addEventListener("change", () => loadTwin());
+  setControls(false);
+})();

@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "minimum_micro_precision": 0.75,
+  "minimum_micro_recall": 0.95,
+  "minimum_macro_average_precision": 0.8,
+  "minimum_support_per_class": 1,
+  "per_class": {
+    "corrosion": {
+      "minimum_precision": 0.5,
+      "minimum_recall": 1,
+      "minimum_average_precision": 0.5,
+      "minimum_support": 1
+    },
+    "damaged_cable": {
+      "minimum_precision": 0.95,
+      "minimum_recall": 0.95,
+      "minimum_average_precision": 0.95,
+      "minimum_support": 1
+    },
+    "missing_hardware": {
+      "minimum_precision": 0.95,
+      "minimum_recall": 0.95,
+      "minimum_average_precision": 0.95,
+      "minimum_support": 1
+    }
+  }
+}

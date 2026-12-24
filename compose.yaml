@@ -1,0 +1,58 @@
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-bari_pi}
+      POSTGRES_USER: ${POSTGRES_USER:-bari_pi}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - bari_pi_postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 10s
+      timeout: 5s
+      retries: 8
+    networks:
+      - bari_pi_private
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=32m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    environment:
+      BARI_PI_HOST: 0.0.0.0
+      BARI_PI_PORT: 8000
+      BARI_PI_API_KEY: ${BARI_PI_API_KEY:?Set BARI_PI_API_KEY in .env}
+      BARI_PI_DATABASE_URL: ${BARI_PI_DATABASE_URL:?Set BARI_PI_DATABASE_URL in .env}
+      BARI_PI_AUTO_CREATE_SCHEMA: "false"
+      PYTHONDONTWRITEBYTECODE: "1"
+      PYTHONUNBUFFERED: "1"
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)"]
+      interval: 30s
+      timeout: 4s
+      retries: 3
+      start_period: 20s
+    networks:
+      - bari_pi_private
+
+volumes:
+  bari_pi_postgres:
+
+networks:
+  bari_pi_private:
+    driver: bridge

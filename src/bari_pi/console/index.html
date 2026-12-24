@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>BARI PI · Asset Intelligence Console</title>
+  <link rel="stylesheet" href="/console/assets/console.css">
+  <script src="/console/assets/console.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">B</div>
+      <div><strong>BARI PI</strong><span>PHYSICAL INTELLIGENCE</span></div>
+    </div>
+    <div class="topbar-right">
+      <span class="readonly-pill">READ-ONLY CONSOLE</span>
+      <span id="connection-status" class="connection-status" role="status">Disconnected</span>
+    </div>
+  </header>
+
+  <main class="shell">
+    <section class="intro">
+      <div>
+        <p class="eyebrow">OPERATIONS / DIGITAL TWIN</p>
+        <h1>Asset intelligence</h1>
+        <p class="muted">Site-scoped asset inventory, telemetry freshness, rules-based risk and inspection evidence.</p>
+      </div>
+      <div class="snapshot-meta" id="snapshot-meta">No snapshot loaded</div>
+    </section>
+
+    <section class="connect-card" aria-labelledby="connect-heading">
+      <div class="card-heading">
+        <div><p class="eyebrow">AUTHENTICATION</p><h2 id="connect-heading">Connect to BARI PI API</h2></div>
+        <span class="lock-icon" aria-hidden="true">●</span>
+      </div>
+      <form id="connect-form" autocomplete="off">
+        <label for="api-key">API key</label>
+        <div class="connect-controls">
+          <input id="api-key" type="password" autocomplete="new-password" placeholder="Enter the BARI PI API key" required>
+          <button type="submit" id="connect-button">Connect</button>
+          <button type="button" id="disconnect-button" class="button-secondary" disabled>Disconnect</button>
+        </div>
+        <p class="help">The key remains in this page's memory only. It is not written to cookies, browser storage, URLs or dashboard files.</p>
+      </form>
+      <div id="connection-error" class="error-message" role="alert" hidden></div>
+    </section>
+
+    <section class="summary-grid" aria-label="Asset inventory summary">
+      <article class="summary-card"><span class="summary-label">Registered assets</span><strong id="summary-total">—</strong><span class="summary-note">Across current domain filter</span></article>
+      <article class="summary-card"><span class="summary-label">Active assets</span><strong id="summary-active">—</strong><span class="summary-note">Returned active records</span></article>
+      <article class="summary-card"><span class="summary-label">Retired assets</span><strong id="summary-retired">—</strong><span class="summary-note">Separate lifecycle view</span></article>
+      <article class="summary-card"><span class="summary-label">Selected asset risk</span><strong id="summary-risk">—</strong><span class="summary-note">Latest reading per metric</span></article>
+    </section>
+
+    <section class="workspace">
+      <section class="panel inventory-panel" aria-labelledby="inventory-heading">
+        <div class="panel-heading">
+          <div><p class="eyebrow">CANONICAL REGISTRY</p><h2 id="inventory-heading">Assets</h2></div>
+          <button type="button" id="refresh-button" class="button-secondary" disabled>Refresh</button>
+        </div>
+        <div class="filters">
+          <label for="domain-filter">Domain</label>
+          <select id="domain-filter" disabled>
+            <option value="">All domains</option>
+            <option value="robotics">Robotics</option>
+            <option value="telecom">Telecom</option>
+            <option value="facilities">Facilities</option>
+          </select>
+          <label for="status-filter">Lifecycle</label>
+          <select id="status-filter" disabled>
+            <option value="active">Active</option>
+            <option value="retired">Retired</option>
+          </select>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Asset</th><th>Domain</th><th>Site</th><th>Status</th></tr></thead>
+            <tbody id="asset-rows"><tr><td colspan="4" class="empty-state">Connect to load the asset inventory.</td></tr></tbody>
+          </table>
+        </div>
+        <div class="pagination">
+          <p class="table-foot" id="inventory-foot">Waiting for API connection</p>
+          <div><span id="page-info">Page 1</span><button type="button" id="previous-page" class="button-secondary" disabled>Previous</button><button type="button" id="next-page" class="button-secondary" disabled>Next</button></div>
+        </div>
+      </section>
+
+      <section class="panel detail-panel" aria-labelledby="detail-heading">
+        <div class="panel-heading">
+          <div><p class="eyebrow">DIGITAL TWIN SNAPSHOT</p><h2 id="detail-heading">Asset health</h2></div>
+          <span id="detail-status" class="status-pill">No asset selected</span>
+        </div>
+        <div id="asset-identity" class="asset-identity">
+          <p class="empty-state">Select an asset to inspect its telemetry and inspection summary.</p>
+        </div>
+        <div class="detail-controls">
+          <label for="lookback-hours">Lookback window</label>
+          <select id="lookback-hours" disabled>
+            <option value="24">24 hours</option>
+            <option value="72">72 hours</option>
+            <option value="168">7 days</option>
+            <option value="720">30 days</option>
+          </select>
+          <label for="stale-minutes">Stale after</label>
+          <select id="stale-minutes" disabled>
+            <option value="30">30 minutes</option>
+            <option value="60" selected>60 minutes</option>
+            <option value="240">4 hours</option>
+            <option value="1440">24 hours</option>
+          </select>
+        </div>
+        <div class="metric-grid" id="metric-grid">
+          <p class="empty-state">No telemetry summary available.</p>
+        </div>
+        <section class="anomaly-panel" aria-labelledby="anomaly-heading">
+          <div class="anomaly-heading">
+            <div><p class="eyebrow">ROBUST BASELINE SCREENING</p><h3 id="anomaly-heading">Statistical deviations</h3></div>
+            <span id="anomaly-count" class="status-pill">— candidates</span>
+          </div>
+          <div class="detail-controls anomaly-controls">
+            <label for="baseline-hours">Baseline window</label>
+            <select id="baseline-hours" disabled>
+              <option value="168">7 days</option>
+              <option value="720">30 days</option>
+              <option value="2160">90 days</option>
+            </select>
+            <label for="anomaly-threshold">Modified-Z threshold</label>
+            <select id="anomaly-threshold" disabled>
+              <option value="3">3.0</option>
+              <option value="3.5" selected>3.5</option>
+              <option value="4">4.0</option>
+              <option value="5">5.0</option>
+            </select>
+          </div>
+          <div id="anomaly-results"><p class="empty-state">Select an asset to compare recent readings with its historical baseline.</p></div>
+        </section>
+        <div class="inspection-summary" id="inspection-summary">
+          <span class="summary-label">Inspection evidence</span><strong>—</strong><span class="muted">No asset selected</span>
+        </div>
+        <div class="related-grid">
+          <section class="related-card" aria-labelledby="children-heading">
+            <h3 id="children-heading">Direct child assets</h3>
+            <div id="child-assets"><p class="empty-state">Select an asset to view its hierarchy.</p></div>
+          </section>
+          <section class="related-card" aria-labelledby="history-heading">
+            <h3 id="history-heading">Lifecycle history</h3>
+            <div id="asset-history"><p class="empty-state">Select an asset to view its change history.</p></div>
+          </section>
+        </div>
+        <section class="related-card observations-card" aria-labelledby="observations-heading">
+          <h3 id="observations-heading">Recent telemetry records</h3>
+          <div class="table-wrap">
+            <table><thead><tr><th>Observed</th><th>Metric</th><th>Value</th><th>Quality</th></tr></thead>
+              <tbody id="recent-observations"><tr><td colspan="4" class="empty-state">Select an asset to view recent telemetry.</td></tr></tbody>
+            </table>
+          </div>
+          <p class="table-foot" id="observations-count"></p>
+        </section>
+        <p class="interpretation" id="twin-interpretation">This console presents advisory, rules-based snapshots. It does not issue commands or establish a safety condition.</p>
+      </section>
+    </section>
+
+    <section class="notice">
+      <strong>Operational boundary</strong>
+      <span>This console is read-only. Risk rules are illustrative, stale status is based on source timestamps, and no displayed value is a safety-rated alarm. Do not use it to authorize or control physical equipment.</span>
+    </section>
+  </main>
+  <footer><span>BARI Technologies · Physical Intelligence</span><span>Local operator interface · No external analytics</span></footer>
+</body>
+</html>
