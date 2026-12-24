@@ -6,6 +6,17 @@ The device credential API provides a narrowly scoped bearer-token identity for c
 
 This is not enterprise IAM, mutual TLS, certificate-based device identity, site-level RBAC or a production PKI implementation. Use it only behind an approved private network boundary until those controls are supplied by the deployment environment.
 
+## Inventory and status review
+
+Administrators can list credential metadata with `GET /v1/device-credentials`. Optional filters are `device_id`, `site_id`, `asset_id` and `status` (`active`, `expired` or `revoked`). Pagination is bounded to 200 records per request. The endpoint never returns the raw token or its SHA-256 digest.
+
+```bash
+curl --fail-with-body "$BARI_PI_URL/v1/device-credentials?site_id=site-01&status=active&limit=50&offset=0" \
+  -H "X-API-Key: $BARI_PI_API_KEY"
+```
+
+Use the inventory for an administrative status review, not as proof that a gateway has received a replacement secret or is currently online. `last_used_at` records the latest successful authenticated ingestion seen by the API.
+
 ## Issue a credential
 
 An administrator authenticates with the management API key. The asset must already exist, be active, and match the supplied site, domain and source tag.
