@@ -27,10 +27,11 @@ class DuplicateEventError(MQTTContractError):
 
 
 class HttpObservationSink:
-    """Forward normalized observations to the BARI PI API using API-key auth.
+    """Forward normalized observations with admin-key or scoped device-token auth.
 
-    HTTPS is required except for explicit loopback development URLs. The key is
-    sent in a header and is never embedded in the URL or request body.
+    HTTPS is required except for explicit loopback development URLs. Exactly one
+    credential is sent in an HTTP header, never in the URL or request body.
+    Device-token mode requires a canonical asset UUID and uses the scoped API route.
     """
 
     def __init__(
