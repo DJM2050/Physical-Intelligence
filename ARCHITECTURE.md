@@ -39,6 +39,10 @@ The current runnable service is a single-process FastAPI/SQLAlchemy reference im
 21. **Offline vision evaluation:** bounded, versioned detector-output manifest and deterministic one-to-one IoU matching; per-class precision/recall/F1/101-point AP plus micro/macro summaries. This scores supplied labeled splits only and does not run inference or claim model generalization.
 22. **Robust asset anomaly analysis:** separate prior baseline and current lookback windows per metric/unit; median/MAD with IQR and zero-variance fallback, explicit insufficient-baseline state, bounded samples and anomaly candidates. Statistical screening only; no trained prediction, diagnosis or physical action.
 
+## Design references and visual grammar
+
+The expanded [solution overview](docs/SOLUTION_OVERVIEW.md), [HLD](docs/HLD.md), [LLD](docs/LLD.md) and [workflow catalogue](docs/WORKFLOWS.md) provide the design views. Use the [visual design system](docs/DESIGN_SYSTEM.md) for color, diagram grammar, motion and accessibility. The architecture illustration is available at [docs/assets/physical-intelligence-platform.svg](docs/assets/physical-intelligence-platform.svg).
+
 ## Logical flow
 
 Observation or detector result -> schema and bounds validation -> persistence -> twin/perception evaluation -> deterministic policy -> human review/approval where applicable -> simulation record -> audit review.
