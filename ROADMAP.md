@@ -23,6 +23,7 @@
 - Bounded, quality-filtered observation time-series aggregation with UTC buckets, descriptive statistics, a 31-day query window and explicit result truncation.
 - Historical digital-twin state replay in observation-time order with a bounded date window and explicit truncation.
 - Consolidated asset digital-twin snapshot for registered assets: canonical identity, quality-filtered per-metric min/max/mean/latest values, deterministic rules-based risk, stale/future-dated telemetry classification and linked inspection summary; read-only and bounded.
+- Site spatial scene API for canonical assets with validated site-frame XYZ/quaternion poses, paginated placement classification and explicit frame matching; no inferred transforms or renderer.
 - Local read-only asset intelligence console with same-origin API calls, in-memory key handling, paginated domain/lifecycle filters, asset selection, metric risk/freshness cards, child hierarchy, lifecycle history and recent linked telemetry; CSP/security-header and browser-storage regression tests.
 - Offline computer-vision evaluation CLI for versioned labeled detector exports, one-to-one confidence-ranked IoU matching, class-wise precision/recall/F1/AP, micro/macro summaries, model artifact hash provenance and bounded manifests.
 - Optional fail-closed vision qualification gates with global micro precision/recall/macro AP, per-class precision/recall/F1/AP/support thresholds, embedded gate evidence and exit code 3 on failure; sample gates are synthetic CI thresholds, not production policy.
@@ -33,7 +34,7 @@
 
 - Runtime-verify the current ROS 2 Lyrical/Nav2/Gazebo Jetty pairing on an isolated simulation host; hosted CI only runs ROS-independent tests.
 - Evaluate NVIDIA Isaac Sim integration; it is not currently connected.
-- 3D asset/state model, spatial context, visualization of historical replay and digital-twin state evolution.
+- Full transform-tree modeling, 3D renderer and visualization of historical replay/digital-twin state evolution remain future work; the current spatial API stores absolute site-frame poses and never infers transforms.
 - Expand validated, reproducible scenario packs for robot navigation, tower inspection and data-center environmental conditions; the current Gazebo waypoint smoke set is simulation-only.
 - Hardware-in-the-loop testing using an isolated test rig only after safety review.
 
