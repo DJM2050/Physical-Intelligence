@@ -51,6 +51,11 @@ def main() -> None:
     device_token = os.getenv("BARI_PI_DEVICE_TOKEN", "").strip() or None
     if bool(api_key) == bool(device_token):
         raise RuntimeError("configure exactly one of BARI_PI_API_KEY or BARI_PI_DEVICE_TOKEN")
+    topic_filter = os.getenv(
+        "BARI_PI_MQTT_TOPIC_FILTER", "bari/v1/observations/+/+"
+    ).strip()
+    if device_token and "+" in topic_filter:
+        raise RuntimeError("device-token mode requires an exact single-asset BARI_PI_MQTT_TOPIC_FILTER")
     api_sink = HttpObservationSink(
         base_url=_required("BARI_PI_API_BASE_URL"),
         api_key=api_key,
@@ -86,6 +91,7 @@ def main() -> None:
             password=password,
             qos=qos,
             keepalive=keepalive,
+            topic_filter=topic_filter,
             outbox=outbox,
             logger=logger,
         )
