@@ -17,7 +17,7 @@ flowchart LR
   C --> D["Understand state<br/>Digital twin · Rules · Anomalies"]
   D --> E["Review & coordinate<br/>Operator · Policy · Simulation"]
   E --> F["Evidence & improve<br/>Audit · Replay · Metrics"]
-  F -.->|Calibrated feedback| D
+  F -.->|Human-reviewed tuning| D
   classDef source fill:#17344a,stroke:#55b9d4,color:#e8f7fc
   classDef core fill:#272b50,stroke:#9586e8,color:#f3f0ff
   classDef governed fill:#164339,stroke:#4bb58e,color:#eafff6
