@@ -1280,7 +1280,7 @@ def create_app(
         dependencies=[Depends(require_api_key)],
     )
     def read_site_spatial_scene(
-        site_id: str = Query(min_length=1, max_length=128),
+        site_id: str,
         frame_id: str = Query(min_length=1, max_length=128),
         include_retired: bool = Query(default=False),
         limit: int = Query(default=100, ge=1, le=500),
