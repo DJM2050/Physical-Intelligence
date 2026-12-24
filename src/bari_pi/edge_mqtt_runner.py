@@ -7,7 +7,7 @@ import signal
 import threading
 
 from .edge_mqtt import PahoMQTTEdgeSubscriber
-from .mqtt_gateway import HttpObservationSink
+from .mqtt_gateway import HttpObservationSink, MQTTObservationGateway
 from .outbox import DurableObservationOutbox
 
 
@@ -80,6 +80,10 @@ def main() -> None:
     keepalive = _integer("BARI_PI_MQTT_KEEPALIVE", 60, 10, 3600)
 
     with DurableObservationOutbox(outbox_path, max_events=max_events) as outbox:
+        gateway = MQTTObservationGateway(
+            outbox.enqueue,
+            require_asset_id=bool(device_token),
+        )
         subscriber = PahoMQTTEdgeSubscriber(
             host=host,
             port=port,
@@ -93,6 +97,7 @@ def main() -> None:
             keepalive=keepalive,
             topic_filter=topic_filter,
             outbox=outbox,
+            gateway=gateway,
             logger=logger,
         )
         stop = threading.Event()
