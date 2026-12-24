@@ -1,7 +1,11 @@
 import unittest
 from unittest.mock import patch
 
-from bari_pi_nav2_bridge.api_client import BARIAPIClient, BARIAPIError, BARIAPIDevicePoseClient, BARIAPIDevicePoseClient
+from bari_pi_nav2_bridge.api_client import (
+    BARIAPIClient,
+    BARIAPIError,
+    BARIAPIDevicePoseClient,
+)
 
 
 class FakeResponse:
@@ -52,37 +56,6 @@ class BARIAPIClientTests(unittest.TestCase):
             with self.assertRaises(BARIAPIError):
                 client.list_missions()
 
-
-    def test_device_pose_client_uses_device_token_only(self):
-        client = BARIAPIDevicePoseClient("http://127.0.0.1:8000", "asset-token")
-        with patch(
-            "bari_pi_nav2_bridge.api_client.urlopen",
-            return_value=FakeResponse(b'{"event_id":"mission-01:3"}'),
-        ) as mocked:
-            result = client.record_pose({"event_id": "mission-01:3"})
-        request = mocked.call_args.args[0]
-        self.assertEqual(request.full_url, "http://127.0.0.1:8000/v1/device-poses")
-        self.assertEqual(request.get_header("X-device-token"), "asset-token")
-        self.assertIsNone(request.get_header("X-api-key"))
-        self.assertNotIn(b"asset-token", request.data)
-        self.assertEqual(result["event_id"], "mission-01:3")
-
-    def test_device_pose_client_requires_https_for_non_loopback(self):
-        with self.assertRaises(ValueError):
-            BARIAPIDevicePoseClient("http://api.example.internal", "asset-token")
-        with self.assertRaises(ValueError):
-            BARIAPIDevicePoseClient("https://user:pass@example.internal", "asset-token")
-        with self.assertRaises(ValueError):
-            BARIAPIDevicePoseClient("https://api.example.internal", " ")
-
-    def test_device_pose_client_rejects_oversized_response(self):
-        client = BARIAPIDevicePoseClient("http://localhost:8000", "asset-token")
-        with patch(
-            "bari_pi_nav2_bridge.api_client.urlopen",
-            return_value=FakeResponse(b"x" * 1_048_577),
-        ):
-            with self.assertRaises(BARIAPIError):
-                client.record_pose({"event_id": "too-large"})
     def test_device_pose_client_uses_device_token_only(self):
         client = BARIAPIDevicePoseClient("http://127.0.0.1:8000", "asset-token")
         with patch(
@@ -113,5 +86,7 @@ class BARIAPIClientTests(unittest.TestCase):
         ):
             with self.assertRaises(BARIAPIError):
                 client.record_pose({"event_id": "too-large"})
+
+
 if __name__ == "__main__":
     unittest.main()
