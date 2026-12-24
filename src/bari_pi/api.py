@@ -163,6 +163,10 @@ class SpatialPoseOut(BaseModel):
     orientation: SpatialOrientationOut
 
 
+class SpatialGeometryOut(BaseModel):
+    primitive: Literal["box", "cylinder", "sphere"]
+    dimensions: dict[str, float]
+
 class SpatialSceneAssetOut(BaseModel):
     asset_id: str
     domain: str
@@ -175,6 +179,7 @@ class SpatialSceneAssetOut(BaseModel):
     placement_status: Literal["placed", "unplaced", "different_frame", "invalid"]
     declared_frame_id: str | None
     spatial_pose: SpatialPoseOut | None
+    spatial_geometry: SpatialGeometryOut | None
 
 
 class SpatialSceneOut(BaseModel):
