@@ -174,6 +174,8 @@ bari-pi-eval-vision --input examples/vision-evaluation/telecom-mini.json --iou-t
 The offline evaluator reports per-class precision, recall, F1 and 101-point AP at one IoU threshold, plus micro and macro summaries. Its optional gate evaluates explicit minimum global and per-class thresholds, embeds gate results in the report, and returns exit code 3 after writing the report when a threshold fails. It never deploys or promotes a model. It consumes detector outputs only; it does not run inference or certify model generalization. See [VISION_EVALUATION.md](VISION_EVALUATION.md) for the strict manifest schema and site dataset protocol. The included manifest and thresholds are synthetic CI fixtures.
 
 ## Observability
+The `/metrics` endpoint also exposes fixed-cardinality pose telemetry aggregates: persisted pose sample count, number of assets with pose samples and mean reported pose quality. It deliberately does not expose asset, device, source or coordinate-frame identifiers as labels. See [observability guide](observability/README.md#device-pose-telemetry-aggregates).
+
 
 Prometheus-compatible metrics are available at `GET /metrics` with the same `X-API-Key` authentication as the API. The endpoint reports canonical asset totals by domain/lifecycle status, persisted observation totals by domain, inspection evaluation totals by domain/risk, simulation-only mission totals by fixed status, persisted Nav2 telemetry sample count, maximum recoveries and aggregate tracking-error statistics. It intentionally omits asset/source, frame, robot, worker and mission identifiers; domain, risk and status labels are fixed enumerations. Metrics are read-only snapshots of persisted data; they are not control signals or safety telemetry.
 
