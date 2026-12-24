@@ -1275,6 +1275,101 @@ def create_app(
         )
 
     @app.get(
+        "/v1/sites/{site_id}/spatial-scene",
+        response_model=SpatialSceneOut,
+        dependencies=[Depends(require_api_key)],
+    )
+    def read_site_spatial_scene(
+        site_id: str = Query(min_length=1, max_length=128),
+        frame_id: str = Query(min_length=1, max_length=128),
+        include_retired: bool = Query(default=False),
+        limit: int = Query(default=100, ge=1, le=500),
+        offset: int = Query(default=0, ge=0, le=100_000),
+        session: Session = Depends(session_dependency),
+    ):
+        """Return canonical asset poses in one explicitly declared site frame.
+
+        No transform is inferred from asset hierarchy or from another frame.
+        Counts describe this page; total is the full filtered asset count.
+        """
+        normalized_frame = frame_id.strip()
+        normalized_site = site_id.strip()
+        if not normalized_frame or not normalized_site:
+            raise HTTPException(status_code=422, detail="site_id and frame_id must be non-empty")
+
+        predicates = [AssetRow.site_id == normalized_site]
+        if not include_retired:
+            predicates.append(AssetRow.status == "active")
+        total = int(session.scalar(
+            select(func.count(AssetRow.asset_id)).where(*predicates)
+        ) or 0)
+        rows = list(session.scalars(
+            select(AssetRow)
+            .where(*predicates)
+            .order_by(AssetRow.asset_tag, AssetRow.asset_id)
+            .offset(offset)
+            .limit(limit)
+        ))
+
+        assets: list[SpatialSceneAssetOut] = []
+        counts = {"placed": 0, "unplaced": 0, "different_frame": 0, "invalid": 0}
+        for row in rows:
+            pose = None
+            declared_frame_id = None
+            try:
+                location = json.loads(row.location_json)
+                if not isinstance(location, dict):
+                    raise ValueError("stored location is not an object")
+                parsed_pose = parse_spatial_pose(location)
+                if parsed_pose is None:
+                    placement_status = "unplaced"
+                else:
+                    declared_frame_id = parsed_pose.frame_id
+                    if parsed_pose.frame_id == normalized_frame:
+                        placement_status = "placed"
+                        pose_dict = parsed_pose.as_dict()
+                        pose = SpatialPoseOut(
+                            frame_id=pose_dict["frame_id"],
+                            position=SpatialPositionOut(**pose_dict["position"]),
+                            orientation=SpatialOrientationOut(**pose_dict["orientation"]),
+                        )
+                    else:
+                        placement_status = "different_frame"
+            except (TypeError, ValueError):
+                placement_status = "invalid"
+
+            counts[placement_status] += 1
+            assets.append(SpatialSceneAssetOut(
+                asset_id=row.asset_id,
+                domain=row.domain,
+                site_id=row.site_id,
+                asset_tag=row.asset_tag,
+                name=row.name,
+                asset_type=row.asset_type,
+                parent_asset_id=row.parent_asset_id,
+                status=row.status,
+                placement_status=placement_status,
+                declared_frame_id=declared_frame_id,
+                spatial_pose=pose,
+            ))
+
+        return SpatialSceneOut(
+            generated_at=_utc_now(),
+            site_id=normalized_site,
+            frame_id=normalized_frame,
+            include_retired=include_retired,
+            total=total,
+            limit=limit,
+            offset=offset,
+            returned_count=len(assets),
+            placed_count=counts["placed"],
+            unplaced_count=counts["unplaced"],
+            different_frame_count=counts["different_frame"],
+            invalid_pose_count=counts["invalid"],
+            assets=assets,
+        )
+
+    @app.get(
         "/v1/assets/{asset_id}",
         response_model=AssetOut,
         dependencies=[Depends(require_api_key)],
