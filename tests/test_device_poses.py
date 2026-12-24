@@ -188,6 +188,13 @@ class DevicePoseApiTests(unittest.TestCase):
         self.assertEqual(new_frame["placement_status"], "placed")
         self.assertEqual(new_frame["spatial_pose"]["position"]["x"], 25.0)
 
+    def test_pose_quality_rejects_boolean_non_numeric_and_out_of_range_values(self):
+        for value in (True, False, -0.01, 1.01, float("nan"), float("inf"), "not-a-number"):
+            with self.subTest(quality=value):
+                response = self.submit_pose(self.pose_payload(
+                    "invalid-quality-" + str(value), quality=value,
+                ))
+                self.assertEqual(response.status_code, 422, response.text)
     def test_pose_rejects_invalid_pose_and_retired_asset(self):
         invalid = self.pose_payload("pose-invalid-001")
         invalid["spatial_pose"]["orientation"] = {"x": 0.0, "y": 0.0, "z": 0.0, "w": 2.0}
