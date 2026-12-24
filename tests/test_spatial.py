@@ -1,6 +1,6 @@
 import unittest
 
-from bari_pi.spatial import parse_spatial_pose
+from bari_pi.spatial import parse_spatial_geometry, parse_spatial_pose
 
 
 class SpatialPoseTests(unittest.TestCase):
@@ -45,6 +45,39 @@ class SpatialPoseTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     parse_spatial_pose(value)
 
+    def test_validates_box_cylinder_and_sphere_primitives(self):
+        box = parse_spatial_geometry({"spatial_geometry": {
+            "primitive": "box",
+            "dimensions": {"x": 1.2, "y": 2.4, "z": 0.8},
+        }})
+        self.assertEqual(box.primitive, "box")
+        self.assertEqual(box.dimensions["y"], 2.4)
+
+        cylinder = parse_spatial_geometry({"spatial_geometry": {
+            "primitive": "cylinder", "radius": 0.5, "height": 2.0,
+        }})
+        self.assertEqual(cylinder.as_dict()["dimensions"], {"radius": 0.5, "height": 2.0})
+
+        sphere = parse_spatial_geometry({"spatial_geometry": {
+            "primitive": "sphere", "radius": 0.75,
+        }})
+        self.assertEqual(sphere.dimensions["radius"], 0.75)
+        self.assertIsNone(parse_spatial_geometry({"building": "DC-01"}))
+
+    def test_rejects_invalid_primitive_geometry(self):
+        invalid = [
+            {"primitive": "mesh", "uri": "file:///tmp/model.glb"},
+            {"primitive": "box", "dimensions": {"x": 1, "y": 2}},
+            {"primitive": "box", "dimensions": {"x": 1, "y": 2, "z": 0}},
+            {"primitive": "cylinder", "radius": True, "height": 2},
+            {"primitive": "sphere", "radius": float("inf")},
+            {"primitive": "sphere", "radius": 1000.1},
+            {"primitive": "sphere", "radius": 1, "other": "not allowed"},
+        ]
+        for value in invalid:
+            with self.subTest(value=value):
+                with self.assertRaises(ValueError):
+                    parse_spatial_geometry({"spatial_geometry": value})
     def test_rejects_non_object_location_or_pose(self):
         with self.assertRaises(ValueError):
             parse_spatial_pose([])
