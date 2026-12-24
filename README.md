@@ -23,6 +23,7 @@ This repository is the standalone home for the Physical Intelligence platform. B
 | Scoped device identity and machine telemetry authentication | Implemented (one-time token issuance, hashed-at-rest credentials, expiry/revocation, append-only lifecycle history and exact asset/domain/site/source scope; no certificate binding or site RBAC) |
 | Canonical asset registry with site-scoped tags and parent-child hierarchy | Implemented (soft retirement, append-only lifecycle history and asset-scoped telemetry; no site-level RBAC or device identity) |
 | Asset-level digital-twin health snapshot | Implemented (bounded telemetry statistics, canonical asset identity, rules-based risk, source-time freshness and linked inspection summary) |
+| Site spatial scene and 3D pose contract | Implemented (validated site-frame XYZ/quaternion poses, frame-aware placed/unplaced classification and bounded read-only scene API; no inferred transforms or renderer) |
 | Local asset intelligence console | Implemented (read-only, paginated inventory, asset selection, children/history/recent telemetry, CSP and in-memory API key handling) |
 | Domain-aware vision detection-result evaluation and inspection history | Implemented (rules evaluator + model-neutral local ONNX Runtime provider; domain-trained weights and validation remain pending) |
 | Model-neutral local ONNX inference | Implemented (ONNX Runtime optional extra; model/data licenses and domain-specific validation remain required) |
@@ -94,6 +95,7 @@ bari-pi
 | `GET /v1/assets/{asset_id}/history` | Retrieve append-only asset lifecycle events |
 | `GET /v1/assets/{asset_id}/observations` | Retrieve bounded, metric-filterable observation history for an asset, including retired assets |
 | `GET /v1/assets/{asset_id}/digital-twin` | Consolidated asset snapshot: metric statistics, rules-based risk, source-time freshness and linked inspection summary; read-only and bounded |
+| `GET /v1/sites/{site_id}/spatial-scene` | Bounded site inventory projected into one explicitly declared coordinate frame; distinguishes placed, unplaced, different-frame and invalid poses; read-only |
 | `GET /v1/assets/{asset_id}/anomalies` | Robust per-metric median/MAD or IQR deviation screening against a prior historical baseline; bounded, read-only and fail-closed when baseline is insufficient |
 | `GET /console` | Local read-only asset intelligence web console; API key is entered by operator and retained only in page memory |
 | `PATCH /v1/assets/{asset_id}` | Update descriptive fields and same-site hierarchy; identity fields are immutable |
@@ -135,6 +137,12 @@ These are statistical review signals, not calibrated alarms, diagnoses, predicti
 Historical twin state is available from `GET /v1/twin/history`. It re-evaluates each stored observation using the same deterministic domain rules and returns the sequence in observation-time order. Queries require timezone-aware boundaries, are limited to 31 days and at most 500 returned states, and report truncation. This is a historical projection, not a persisted state-event ledger or a calibrated operational alarm history.
 
 See [ANALYTICS.md](ANALYTICS.md) for query examples, statistics, bounds and interpretation guidance.
+
+## Site spatial scene and coordinate-frame contract
+
+Assets may include an optional `location.spatial_pose` object with a declared `frame_id`, metric XYZ position and XYZW quaternion. Quaternions must be unit length within a small rounding tolerance and are normalized on read. Coordinates are bounded and must be finite. The authenticated `GET /v1/sites/{site_id}/spatial-scene?frame_id=...` endpoint returns a bounded page of assets classified as `placed`, `unplaced`, `different_frame` or `invalid`.
+
+The endpoint only returns coordinates when the pose frame exactly matches the requested frame. It does not calculate parent-relative transforms, convert between map/odom/world frames, or interpret arbitrary location metadata. Parent-child asset hierarchy is organizational metadata, not a transform tree. Scene placement counts apply to the returned page; `total` describes the full filtered site inventory. This is a spatial data API, not yet a 3D renderer or robotics localization service.
 
 ## Asset anomaly analysis
 
