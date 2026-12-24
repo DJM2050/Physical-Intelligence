@@ -33,7 +33,14 @@ class HttpObservationSink:
     sent in a header and is never embedded in the URL or request body.
     """
 
-    def __init__(self, base_url: str, api_key: str, timeout_seconds: float = 5.0):
+    def __init__(
+        self,
+        base_url: str,
+        api_key: str | None = None,
+        timeout_seconds: float = 5.0,
+        *,
+        device_token: str | None = None,
+    ):
         parts = urlsplit(base_url)
         if parts.scheme not in {"https", "http"} or not parts.netloc:
             raise ValueError("base_url must be an absolute HTTP(S) URL")
@@ -42,16 +49,27 @@ class HttpObservationSink:
         loopback = parts.hostname in {"localhost", "127.0.0.1", "::1"}
         if parts.scheme != "https" and not loopback:
             raise ValueError("HTTPS is required except for loopback development")
-        if not api_key.strip():
-            raise ValueError("api_key is required")
+        has_api_key = isinstance(api_key, str) and bool(api_key.strip())
+        has_device_token = isinstance(device_token, str) and bool(device_token.strip())
+        if has_api_key == has_device_token:
+            raise ValueError("configure exactly one of api_key or device_token")
         if not math.isfinite(timeout_seconds) or timeout_seconds <= 0:
             raise ValueError("timeout_seconds must be a positive finite number")
-        self.endpoint = base_url.rstrip("/") + "/v1/observations"
-        self.api_key = api_key
+        self.device_scoped = has_device_token
+        self.endpoint = base_url.rstrip("/") + (
+            "/v1/device-observations" if self.device_scoped else "/v1/observations"
+        )
+        self.auth_header = (
+            {"X-Device-Token": device_token}
+            if self.device_scoped
+            else {"X-API-Key": api_key}
+        )
         self.timeout_seconds = timeout_seconds
 
     def __call__(self, observation: Observation) -> None:
         observation.validate()
+        if self.device_scoped and observation.asset_id is None:
+            raise ValueError("device-scoped forwarding requires a canonical asset_id")
         payload = {
             "event_id": observation.event_id,
             "domain": observation.domain.value,
@@ -70,7 +88,7 @@ class HttpObservationSink:
             headers={
                 "Content-Type": "application/json",
                 "Accept": "application/json",
-                "X-API-Key": self.api_key,
+                **self.auth_header,
             },
             method="POST",
         )
