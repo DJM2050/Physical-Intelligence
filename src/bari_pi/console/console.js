@@ -8,6 +8,7 @@
   let inventoryOffset = 0;
   const pageSize = 100;
   let inventorySummary = { total: 0, active: 0, retired: 0 };
+  let spatialRequest = 0;
 
   const el = (id) => document.getElementById(id);
   const status = (message, connected = false) => {
@@ -19,6 +20,7 @@
     for (const id of [
       "disconnect-button", "refresh-button", "domain-filter", "status-filter",
       "lookback-hours", "stale-minutes", "baseline-hours", "anomaly-threshold",
+      "spatial-site", "spatial-frame", "spatial-refresh-button",
     ]) el(id).disabled = !enabled;
     el("connect-button").disabled = enabled;
   }
