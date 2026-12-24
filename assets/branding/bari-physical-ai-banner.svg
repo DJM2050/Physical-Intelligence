@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="520" viewBox="0 0 1600 520" role="img" aria-labelledby="title desc">
+<title id="title">BARI Physical AI and Robotics Engineering</title>
+<desc id="desc">BARI Physical Intelligence engineering banner featuring an autonomous robotic manipulator, digital twin, perception sensors, neural network and robotics control pipeline.</desc>
+<defs>
+  <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#050D1B"/><stop offset=".55" stop-color="#0B1D35"/><stop offset="1" stop-color="#061225"/></linearGradient>
+  <linearGradient id="cyan" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#00F0E5"/><stop offset="1" stop-color="#318CFF"/></linearGradient>
+  <linearGradient id="metal" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#D8E9F5"/><stop offset=".45" stop-color="#6386A7"/><stop offset="1" stop-color="#263D59"/></linearGradient>
+  <radialGradient id="glow"><stop stop-color="#00CFEA" stop-opacity=".24"/><stop offset="1" stop-color="#00CFEA" stop-opacity="0"/></radialGradient>
+  <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse"><path d="M32 0H0V32" fill="none" stroke="#3D7297" stroke-opacity=".15"/></pattern>
+  <filter id="soft"><feGaussianBlur stdDeviation="15"/></filter>
+</defs>
+<rect width="1600" height="520" fill="url(#bg)"/><rect width="1600" height="520" fill="url(#grid)"/>
+<circle cx="1260" cy="250" r="340" fill="url(#glow)"/><circle cx="1260" cy="250" r="140" fill="#00CFEA" opacity=".08" filter="url(#soft)"/>
+<g fill="none" stroke="#13C9E7" stroke-opacity=".28" stroke-width="1.5"><path d="M930 80L1050 130L1170 70L1300 120L1460 65"/><path d="M960 340L1080 270L1220 350L1370 270L1510 350"/><path d="M1050 130L1080 270M1170 70L1220 350M1300 120L1370 270"/><path d="M970 440L1120 390L1260 450L1410 390L1540 440"/></g>
+<g fill="#00E5EF"><circle cx="930" cy="80" r="4"/><circle cx="1050" cy="130" r="5"/><circle cx="1170" cy="70" r="4"/><circle cx="1300" cy="120" r="5"/><circle cx="1460" cy="65" r="4"/><circle cx="1080" cy="270" r="5"/><circle cx="1220" cy="350" r="4"/><circle cx="1370" cy="270" r="5"/></g>
+<g transform="translate(105 130)"><rect width="158" height="158" rx="32" fill="#102945" stroke="#1C91B5" stroke-width="2.5"/><path d="M42 37H93C130 37 139 81 109 98C143 117 132 150 95 150H42V37Z" fill="none" stroke="url(#cyan)" stroke-width="10"/><circle cx="86" cy="91" r="13" fill="#00E8ED"/><circle cx="86" cy="91" r="5" fill="#09213C"/><path d="M86 20V45M86 137V164M20 91H43M130 91H158" stroke="#00DDE9" stroke-width="3" stroke-linecap="round"/><circle cx="86" cy="20" r="4" fill="#00E8ED"/><circle cx="86" cy="164" r="4" fill="#00E8ED"/></g>
+<text x="305" y="184" fill="#F2F8FF" font-family="Inter,Arial,sans-serif" font-size="55" font-weight="800" letter-spacing="2">BARI PHYSICAL AI</text>
+<text x="309" y="230" fill="url(#cyan)" font-family="Inter,Arial,sans-serif" font-size="26" font-weight="700" letter-spacing="4">INTELLIGENCE ENGINEERING</text>
+<text x="309" y="291" fill="#D5E5F4" font-family="Inter,Arial,sans-serif" font-size="21">Bridging Artificial Intelligence and the Physical World</text>
+<text x="309" y="332" fill="#9DB5CC" font-family="Inter,Arial,sans-serif" font-size="17">Robotics  ·  Embodied AI  ·  Computer Vision  ·  Autonomous Systems</text>
+<text x="309" y="366" fill="#9DB5CC" font-family="Inter,Arial,sans-serif" font-size="17">Digital Twins  ·  Simulation  ·  Motion Planning  ·  Edge Intelligence</text>
+<g transform="translate(1090 70)" stroke-linecap="round" stroke-linejoin="round">
+<ellipse cx="220" cy="250" rx="210" ry="155" fill="none" stroke="#00CFEA" stroke-opacity=".2" stroke-dasharray="5 9"/><ellipse cx="220" cy="250" rx="165" ry="115" fill="none" stroke="#00CFEA" stroke-opacity=".3" stroke-dasharray="3 8"/>
+<path d="M125 394H318L293 422H150Z" fill="#1B3B58" stroke="#5F9AB7" stroke-width="2"/><rect x="169" y="364" width="105" height="32" rx="8" fill="#315675" stroke="#8CCDE0" stroke-width="2"/><ellipse cx="220" cy="364" rx="52" ry="13" fill="#7599B5" stroke="#B1E5F1" stroke-width="2"/>
+<path d="M218 353L176 253" stroke="#0A1C32" stroke-width="38"/><path d="M218 353L176 253" stroke="url(#metal)" stroke-width="29"/><path d="M210 339L179 262" stroke="#D8F5FA" stroke-opacity=".6" stroke-width="3"/>
+<circle cx="176" cy="250" r="30" fill="#173B5B" stroke="#8EDDEB" stroke-width="4"/><circle cx="176" cy="250" r="12" fill="url(#cyan)"/><circle cx="176" cy="250" r="4" fill="#E4FFFF"/>
+<path d="M176 222L271 148" stroke="#07182D" stroke-width="40"/><path d="M176 222L271 148" stroke="url(#metal)" stroke-width="29"/><path d="M188 211L262 154" stroke="#D8F5FA" stroke-opacity=".7" stroke-width="3"/>
+<circle cx="278" cy="143" r="31" fill="#153858" stroke="#9AE6EF" stroke-width="4"/><circle cx="278" cy="143" r="12" fill="url(#cyan)"/><circle cx="278" cy="143" r="4" fill="#FFFFFF"/>
+<path d="M278 112L321 84" stroke="#B9D4E8" stroke-width="17"/><circle cx="321" cy="84" r="13" fill="#143A5A" stroke="#00DDE9" stroke-width="3"/><path d="M329 75L351 54M329 93L351 112" stroke="#D3E9F8" stroke-width="9"/><path d="M351 54L364 65M351 112L364 101" stroke="#00E0EB" stroke-width="5"/>
+<path d="M252 98L271 80H302L320 98V116H252Z" fill="#173B59" stroke="#00D9E9" stroke-width="2"/><circle cx="285" cy="98" r="10" fill="#07192D" stroke="#00D9E9" stroke-width="3"/><circle cx="285" cy="98" r="4" fill="#72F6FF"/>
+<g fill="none" stroke="#00DCEB" stroke-width="1.5" stroke-dasharray="4 5" opacity=".8"><path d="M285 80L245 30M302 80L350 25M320 98L390 85"/></g><g fill="#00E5EF"><circle cx="245" cy="30" r="4"/><circle cx="350" cy="25" r="4"/><circle cx="390" cy="85" r="4"/></g>
+<path d="M65 430L390 430M100 448L355 448" stroke="#00D3E5" stroke-opacity=".35" stroke-width="1.5"/>
+</g>
+<g transform="translate(900 440)" font-family="Inter,Arial,sans-serif" font-size="12" fill="#BBD9E9" text-anchor="middle"><g fill="none" stroke="#00DCEB" stroke-width="1.5"><rect x="0" y="0" width="105" height="34" rx="7"/><rect x="122" y="0" width="105" height="34" rx="7"/><rect x="244" y="0" width="105" height="34" rx="7"/><path d="M105 17H122M227 17H244"/><path d="M115 12L122 17L115 22M237 12L244 17L237 22"/></g><text x="52" y="21">PERCEIVE</text><text x="174" y="21">REASON</text><text x="296" y="21">ACTUATE</text></g>
+<path d="M105 476H1490" stroke="#00D5E8" stroke-opacity=".4" stroke-width="1.5"/>
+<text x="105" y="502" fill="#89A6C0" font-family="Inter,Arial,sans-serif" font-size="14" letter-spacing="3">BARI TECHNOLOGIES  /  PHYSICAL AI RESEARCH &amp; ENGINEERING</text>
+<text x="1490" y="502" fill="#00DDE9" font-family="Inter,Arial,sans-serif" font-size="13" letter-spacing="2" text-anchor="end">ETHIOPIA  ·  GLOBAL</text>
+</svg>
