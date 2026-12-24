@@ -62,6 +62,21 @@ curl --fail-with-body -X POST "$BARI_PI_URL/v1/device-observations/batch" \
   -d '{"events":[{"event_id":"edge-000001","asset_id":"00000000-0000-0000-0000-000000000000","domain":"facilities","source_id":"DC-01-RACK-01","metric":"temperature","value":23.5,"unit":"Cel","observed_at":"2026-12-24T12:00:00Z","quality":1.0}]}'
 ```
 
+## Rotate without a device identity gap
+
+Administrators can atomically revoke an unrevoked credential and issue a replacement with the same device and asset scope:
+
+```bash
+curl --fail-with-body -X POST "$BARI_PI_URL/v1/device-credentials/$BARI_PI_CREDENTIAL_ID/rotate" \
+  -H "X-API-Key: $BARI_PI_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"expires_at":"2027-01-01T00:00:00Z"}'
+```
+
+The replacement expiry must be timezone-aware, in the future and no more than 365 days away. The asset must still be active. The API commits revocation of the old credential, insertion of the replacement, and both lifecycle events in one database transaction. Only the new raw token is returned, once. The old token stops authenticating after the transaction commits. Provision the replacement through the approved secret channel and update the gateway immediately; the endpoint does not remotely configure a device or guarantee that a disconnected gateway receives the new token.
+
+Concurrent rotation attempts are guarded by a conditional database update: only one request can revoke and replace a given active credential. A retry against the now-revoked credential receives HTTP 409; do not retry by assuming a second token was issued.
+
 ## Revoke
 
 ```bash
