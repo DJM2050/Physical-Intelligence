@@ -146,3 +146,23 @@ footer { display: flex; justify-content: space-between; gap: 10px; padding: 18px
   .spatial-assets { grid-template-columns: 1fr; }
   .spatial-controls input { flex-basis: 100%; }
 }
+
+.spatial-inspector { margin-top: 14px; padding: 13px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel-2); }
+.spatial-inspector h3 { margin: 0 0 8px; font-size: 13px; }
+.spatial-inspector h4 { margin: 14px 0 7px; font-size: 11px; }
+.spatial-quality-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 10px 0; }
+.spatial-quality-card { min-width: 0; padding: 9px; border: 1px solid var(--line); border-radius: 8px; }
+.spatial-quality-card strong, .spatial-quality-card small { display: block; overflow-wrap: anywhere; }
+.spatial-quality-card strong { font-size: 14px; color: var(--text); }
+.spatial-quality-card small { margin-top: 4px; color: var(--muted); font-size: 9px; }
+.spatial-quality-note { margin: 8px 0; color: var(--muted); font-size: 10px; line-height: 1.5; }
+.spatial-history-list { display: grid; gap: 6px; }
+.spatial-history-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--line); }
+.spatial-history-row span { color: var(--muted); font-size: 10px; }
+.spatial-history-row strong { font-size: 10px; text-align: right; }
+.spatial-inspect-button { flex: 0 0 auto; font-size: 10px; }
+@media (max-width: 680px) {
+  .spatial-quality-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .spatial-history-row { align-items: flex-start; flex-direction: column; }
+  .spatial-history-row strong { text-align: left; }
+}
