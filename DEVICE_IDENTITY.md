@@ -62,6 +62,31 @@ curl --fail-with-body -X POST "$BARI_PI_URL/v1/device-observations" \
 
 Replace all example identifiers with the canonical values from the registered asset. The API rejects payloads outside the credential's exact asset/domain/source scope. Event IDs retain the platform's exact-content idempotency behavior: an identical retry returns the existing observation; changed content under the same ID returns HTTP 409.
 
+## Submit a spatial pose
+
+A device credential can append a canonical asset pose with a source timestamp and explicit coordinate frame:
+
+```bash
+curl --fail-with-body -X POST "$BARI_PI_URL/v1/device-poses" \
+  -H "X-Device-Token: $BARI_PI_DEVICE_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "event_id": "edge-gateway-01-pose-000001",
+    "observed_at": "2026-12-24T12:00:00Z",
+    "quality": 1.0,
+    "spatial_pose": {
+      "frame_id": "site-map",
+      "position": {"x": 10.0, "y": 20.0, "z": 1.5},
+      "orientation": {"x": 0.0, "y": 0.0, "z": 0.0, "w": 1.0}
+    }
+  }'
+```
+
+The token binds the sample to one registered active asset, site, domain and source; the payload cannot select another asset. Pose events are append-only and idempotent by event ID: an identical retry returns the stored sample, while changed content under the same ID returns HTTP 409. Position values are meters in the declared frame. The quaternion must be normalized; small rounding error is normalized on input.
+
+Administrators can read the bounded chronological record at `GET /v1/assets/{asset_id}/pose-history`, optionally filtering by frame ID and timezone-aware start/end timestamps. The site spatial scene uses the latest persisted device pose for an asset where one exists. A latest pose in another frame is reported as `different_frame`; the API does not silently fall back to an older static registration pose or transform coordinates.
+
+Pose telemetry is a state observation, not a motion command or a safety signal. It does not authenticate the sensor's physical truth, provide localization confidence calibration or authorize control of the asset.
 ## Batch telemetry
 
 Gateways can submit 1–250 observations atomically to `POST /v1/device-observations/batch` with the same `X-Device-Token` header and an `events` array using the observation schema above. Every event must match the same credential-bound asset, domain and source tag. A scope violation or content conflict rejects the complete batch; identical retries are idempotent and return the stored observations.
