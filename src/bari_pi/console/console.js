@@ -477,8 +477,44 @@
         for (const point of points) {
           const sx = pad + (width - 2 * pad - spanX * scale) / 2 + (point.x - minX) * scale;
           const sy = height - pad - (height - 2 * pad - spanY * scale) / 2 - (point.y - minY) * scale;
+          const geometry = point.asset.spatial_geometry;
+          if (geometry) {
+            const dimensions = geometry.dimensions || {};
+            ctx.strokeStyle = "#78a9c7";
+            ctx.fillStyle = "#183c50";
+            ctx.lineWidth = 2;
+            if (geometry.primitive === "box") {
+              const footprint = Math.min(145, Math.max(18, (Number(dimensions.x) + Number(dimensions.y)) * scale * 0.42));
+              const rise = Math.min(120, Math.max(8, Number(dimensions.z) * scale * 0.45));
+              const rx = footprint * 0.5;
+              const ry = footprint * 0.25;
+              const top = [[sx, sy - rise], [sx + rx, sy - rise + ry], [sx, sy - rise + 2 * ry], [sx - rx, sy - rise + ry]];
+              const bottom = top.map((corner) => [corner[0], corner[1] + rise]);
+              const drawPath = (vertices, close) => {
+                ctx.beginPath(); ctx.moveTo(vertices[0][0], vertices[0][1]);
+                for (const vertex of vertices.slice(1)) ctx.lineTo(vertex[0], vertex[1]);
+                if (close) ctx.closePath(); ctx.stroke();
+              };
+              drawPath(top, true); drawPath(bottom, true);
+              for (let edge = 0; edge < 4; edge += 1) {
+                ctx.beginPath(); ctx.moveTo(top[edge][0], top[edge][1]);
+                ctx.lineTo(bottom[edge][0], bottom[edge][1]); ctx.stroke();
+              }
+            } else if (geometry.primitive === "cylinder") {
+              const radius = Math.min(65, Math.max(8, Number(dimensions.radius) * scale * 0.5));
+              const rise = Math.min(120, Math.max(8, Number(dimensions.height) * scale * 0.45));
+              ctx.beginPath(); ctx.ellipse(sx, sy - rise, radius, radius * 0.42, 0, 0, Math.PI * 2); ctx.stroke();
+              ctx.beginPath(); ctx.ellipse(sx, sy, radius, radius * 0.42, 0, 0, Math.PI); ctx.stroke();
+              ctx.beginPath(); ctx.moveTo(sx - radius, sy - rise); ctx.lineTo(sx - radius, sy); ctx.stroke();
+              ctx.beginPath(); ctx.moveTo(sx + radius, sy - rise); ctx.lineTo(sx + radius, sy); ctx.stroke();
+            } else if (geometry.primitive === "sphere") {
+              const radius = Math.min(65, Math.max(8, Number(dimensions.radius) * scale * 0.5));
+              ctx.beginPath(); ctx.ellipse(sx, sy - radius, radius, radius, 0, 0, Math.PI * 2); ctx.stroke();
+              ctx.beginPath(); ctx.ellipse(sx, sy - radius, radius, radius * 0.3, 0, 0, Math.PI * 2); ctx.stroke();
+            }
+          }
           ctx.fillStyle = "#63d5e6";
-          ctx.beginPath(); ctx.arc(sx, sy, 7, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(sx, sy, 4, 0, Math.PI * 2); ctx.fill();
           const q = point.asset.spatial_pose.orientation;
           const yaw = Math.atan2(
             2 * (Number(q.w) * Number(q.z) + Number(q.x) * Number(q.y)),
