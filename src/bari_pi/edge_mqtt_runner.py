@@ -47,9 +47,14 @@ def main() -> None:
         format="%(asctime)s %(levelname)s %(name)s %(message)s",
     )
     logger = logging.getLogger("bari_pi.edge_mqtt_runner")
+    api_key = os.getenv("BARI_PI_API_KEY", "").strip() or None
+    device_token = os.getenv("BARI_PI_DEVICE_TOKEN", "").strip() or None
+    if bool(api_key) == bool(device_token):
+        raise RuntimeError("configure exactly one of BARI_PI_API_KEY or BARI_PI_DEVICE_TOKEN")
     api_sink = HttpObservationSink(
         base_url=_required("BARI_PI_API_BASE_URL"),
-        api_key=_required("BARI_PI_API_KEY"),
+        api_key=api_key,
+        device_token=device_token,
         timeout_seconds=_float("BARI_PI_API_TIMEOUT_SECONDS", 5.0, 1.0, 10.0),
     )
     username = os.getenv("BARI_PI_MQTT_USERNAME")
