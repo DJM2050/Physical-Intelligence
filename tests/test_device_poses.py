@@ -51,6 +51,7 @@ class DevicePoseApiTests(unittest.TestCase):
             },
         )
         self.assertEqual(issued.status_code, 201, issued.text)
+        self.credential_id = issued.json()["credential_id"]
         self.device_token = issued.json()["device_token"]
         self.device_headers = {"X-Device-Token": self.device_token}
 
@@ -92,6 +93,7 @@ class DevicePoseApiTests(unittest.TestCase):
         self.assertEqual(accepted.status_code, 201, accepted.text)
         data = accepted.json()
         self.assertEqual(data["asset_id"], self.asset["asset_id"])
+        self.assertEqual(data["credential_id"], self.credential_id)
         self.assertEqual(data["device_id"], "gateway-rack-01")
         self.assertEqual(data["spatial_pose"]["frame_id"], "site-map")
         self.assertEqual(data["spatial_pose"]["position"]["x"], 10.0)
@@ -109,6 +111,25 @@ class DevicePoseApiTests(unittest.TestCase):
             rows = list(session.query(AssetPoseSampleRow).all())
         self.assertEqual(len(rows), 1)
 
+    def test_pose_sample_records_exact_credential_version_after_rotation(self):
+        rotated = self.client.post(
+            f"/v1/device-credentials/{self.credential_id}/rotate",
+            headers=self.admin,
+            json={"expires_at": (datetime.now(timezone.utc) + timedelta(days=10)).isoformat()},
+        )
+        self.assertEqual(rotated.status_code, 200, rotated.text)
+        replacement = rotated.json()
+        old_sample = self.submit_pose(self.pose_payload("pose-before-rotation"))
+        self.assertEqual(old_sample.status_code, 401)
+        self.device_token = replacement["device_token"]
+        self.device_headers = {"X-Device-Token": self.device_token}
+        new_sample = self.submit_pose(self.pose_payload("pose-after-rotation"))
+        self.assertEqual(new_sample.status_code, 201, new_sample.text)
+        self.assertEqual(new_sample.json()["credential_id"], replacement["credential_id"])
+        self.assertNotEqual(new_sample.json()["credential_id"], self.credential_id)
+        with self.app.state.session_factory() as session:
+            row = session.get(AssetPoseSampleRow, "pose-after-rotation")
+        self.assertEqual(row.credential_id, replacement["credential_id"])
     def test_pose_history_is_chronological_filtered_and_bounded(self):
         now = datetime.now(timezone.utc)
         older = self.pose_payload("pose-history-001", x=4.0, observed_at=now - timedelta(seconds=3))
