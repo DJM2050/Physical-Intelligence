@@ -14,6 +14,7 @@ def upgrade() -> None:
         "asset_pose_samples",
         sa.Column("event_id", sa.String(length=128), primary_key=True),
         sa.Column("asset_id", sa.String(length=36), sa.ForeignKey("assets.asset_id"), nullable=False),
+        sa.Column("credential_id", sa.String(length=36), sa.ForeignKey("device_credentials.credential_id"), nullable=False),
         sa.Column("device_id", sa.String(length=128), nullable=False),
         sa.Column("site_id", sa.String(length=128), nullable=False),
         sa.Column("domain", sa.String(length=32), nullable=False),
@@ -35,6 +36,7 @@ def upgrade() -> None:
         ),
     )
     op.create_index("ix_asset_pose_samples_asset_id", "asset_pose_samples", ["asset_id"])
+    op.create_index("ix_asset_pose_samples_credential_id", "asset_pose_samples", ["credential_id"])
     op.create_index("ix_asset_pose_samples_device_id", "asset_pose_samples", ["device_id"])
     op.create_index("ix_asset_pose_samples_site_id", "asset_pose_samples", ["site_id"])
     op.create_index("ix_asset_pose_samples_observed_at", "asset_pose_samples", ["observed_at"])
@@ -52,5 +54,6 @@ def downgrade() -> None:
     op.drop_index("ix_asset_pose_samples_observed_at", table_name="asset_pose_samples")
     op.drop_index("ix_asset_pose_samples_site_id", table_name="asset_pose_samples")
     op.drop_index("ix_asset_pose_samples_device_id", table_name="asset_pose_samples")
+    op.drop_index("ix_asset_pose_samples_credential_id", table_name="asset_pose_samples")
     op.drop_index("ix_asset_pose_samples_asset_id", table_name="asset_pose_samples")
     op.drop_table("asset_pose_samples")
