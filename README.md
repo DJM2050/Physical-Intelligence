@@ -20,7 +20,7 @@ This repository is the standalone home for the Physical Intelligence platform. B
 | Persisted baseline/degraded/critical cross-domain scenarios | Implemented |
 | A* grid-world robot navigation with obstacle and battery checks | Implemented (simulation only) |
 | Persistent simulated robot mission history | Implemented |
-| Scoped device identity and machine telemetry authentication | Implemented (one-time token issuance, hashed-at-rest credentials, expiry/revocation, append-only lifecycle history and exact asset/domain/site/source scope; no certificate binding or site RBAC) |
+| Scoped device identity and machine telemetry authentication | Implemented (one-time token issuance, hashed-at-rest credentials, expiry/revocation/rotation, append-only lifecycle history, exact asset/domain/site/source scope, scalar and pose telemetry; no certificate binding or site RBAC) |
 | Canonical asset registry with site-scoped tags and parent-child hierarchy | Implemented (soft retirement, append-only lifecycle history and asset-scoped telemetry; no site-level RBAC or device identity) |
 | Asset-level digital-twin health snapshot | Implemented (bounded telemetry statistics, canonical asset identity, rules-based risk, source-time freshness and linked inspection summary) |
 | Site spatial scene and 3D pose contract | Implemented (validated site-frame XYZ/quaternion poses, frame-aware placement classification, bounded read-only API and local isometric canvas viewer; no inferred transforms or mesh renderer) |
@@ -95,7 +95,9 @@ bari-pi
 | `GET /v1/assets/{asset_id}/history` | Retrieve append-only asset lifecycle events |
 | `GET /v1/assets/{asset_id}/observations` | Retrieve bounded, metric-filterable observation history for an asset, including retired assets |
 | `GET /v1/assets/{asset_id}/digital-twin` | Consolidated asset snapshot: metric statistics, rules-based risk, source-time freshness and linked inspection summary; read-only and bounded |
-| `GET /v1/sites/{site_id}/spatial-scene` | Bounded site inventory projected into one explicitly declared coordinate frame; distinguishes placed, unplaced, different-frame and invalid poses; read-only |
+| `GET /v1/sites/{site_id}/spatial-scene` | Bounded site inventory using the latest persisted device pose when available, otherwise the registration pose; frame-aware and read-only |
+| `POST /v1/device-poses` | Append device-authenticated, canonical asset pose telemetry with source timestamp, coordinate frame and normalized quaternion |
+| `GET /v1/assets/{asset_id}/pose-history` | Read bounded chronological pose history with optional frame and time-window filters; no frame transforms |
 | `GET /v1/assets/{asset_id}/anomalies` | Robust per-metric median/MAD or IQR deviation screening against a prior historical baseline; bounded, read-only and fail-closed when baseline is insufficient |
 | `GET /console` | Local read-only asset intelligence web console; API key is entered by operator and retained only in page memory |
 | `PATCH /v1/assets/{asset_id}` | Update descriptive fields and same-site hierarchy; identity fields are immutable |
@@ -140,7 +142,7 @@ See [ANALYTICS.md](ANALYTICS.md) for query examples, statistics, bounds and inte
 
 ## Site spatial scene and coordinate-frame contract
 
-Assets may include an optional `location.spatial_pose` object with a declared `frame_id`, metric XYZ position and XYZW quaternion. Quaternions must be unit length within a small rounding tolerance and are normalized on read. Coordinates are bounded and must be finite. The authenticated `GET /v1/sites/{site_id}/spatial-scene?frame_id=...` endpoint returns a bounded page of assets classified as `placed`, `unplaced`, `different_frame` or `invalid`.
+Assets may include an optional `location.spatial_pose` object with a declared `frame_id`, metric XYZ position and XYZW quaternion, plus an optional bounded `location.spatial_geometry` primitive (box, cylinder or sphere). Devices can append timestamped poses through `POST /v1/device-poses`; `GET /v1/assets/{asset_id}/pose-history` provides chronological history. The spatial scene uses the latest persisted device pose if present, falling back to the registration pose only when no telemetry pose exists. Quaternions must be unit length within a small rounding tolerance and are normalized on read. Coordinates are bounded and must be finite. The authenticated `GET /v1/sites/{site_id}/spatial-scene?frame_id=...` endpoint returns a bounded page of assets classified as `placed`, `unplaced`, `different_frame` or `invalid`.
 
 The endpoint only returns coordinates when the pose frame exactly matches the requested frame. It does not calculate parent-relative transforms, convert between map/odom/world frames, or interpret arbitrary location metadata. Parent-child asset hierarchy is organizational metadata, not a transform tree. Scene placement counts apply to the returned page; `total` describes the full filtered site inventory. The console draws a local isometric projection of matching-frame asset poses and optional box/cylinder/sphere primitive geometry; it does not load meshes, provide a full 3D renderer, calculate transforms or act as a robotics localization service.
 
