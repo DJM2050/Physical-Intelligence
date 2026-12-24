@@ -45,3 +45,11 @@ The Nav2 worker submits goals to a standard `NavigateToPose` action server. The 
 ## Release gate
 
 No physical actuator, drone, robot or infrastructure-control adapter may be enabled until a domain-specific hazard analysis, safety requirements, independent verification, operational procedures, hardware interlocks, cyber-physical threat assessment and customer/site authorization have been reviewed and approved.
+
+## Pose telemetry and spatial scene boundary
+
+The optional ROS 2/Nav2 pose projection is an observation path only. It uses an asset-scoped device token to append the worker-reported `current_pose` to the canonical asset pose history. It does not publish velocity commands, alter a Nav2 goal, approve movement or provide an emergency-stop path.
+
+The adapter preserves the reported frame identifier and does not infer transforms between `map`, `odom`, `base_link` or other coordinate frames. The spatial scene excludes mismatched-frame poses from a requested frame. The reported quality value is an operator-supplied annotation, not a calibrated localization confidence.
+
+Pose history, quality summaries, Prometheus aggregates and the local spatial viewer are not safety functions. They do not establish localization accuracy, map registration, obstacle clearance, collision risk or a safe operating envelope. Physical motion requires independent, validated safety-rated hardware/software controls and formal site acceptance.
