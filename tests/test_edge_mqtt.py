@@ -169,6 +169,42 @@ class PahoMQTTEdgeSubscriberTests(unittest.TestCase):
         self.assertEqual(self.outbox.status()["pending_count"], 1)
         self.assertFalse(any(call[0] == "ack" for call in self.client.calls))
 
+    def test_exact_asset_topic_filter_is_supported(self):
+        mqtt = FakeMqttModule()
+        subscriber = PahoMQTTEdgeSubscriber(
+            host="mqtt.internal",
+            port=8883,
+            client_id="bari-edge-site-01",
+            ca_certs=str(self.ca),
+            topic_filter="bari/v1/observations/telecom/CABINET-17",
+            outbox=self.outbox,
+            mqtt_module=mqtt,
+        )
+        subscriber._on_connect(mqtt.client, None, None, 0, None)
+        self.assertIn(
+            ("subscribe", "bari/v1/observations/telecom/CABINET-17", 1),
+            mqtt.client.calls,
+        )
+
+    def test_topic_filter_rejects_multi_level_and_invalid_domain_wildcards(self):
+        for topic_filter in (
+            "bari/v1/observations/#",
+            "bari/v1/observations/unsupported/site-01",
+            "bari/v1/observations/telecom/site/extra",
+            "other/v1/observations/telecom/site-01",
+            "bari/v1/observations/telecom/site+01",
+        ):
+            with self.subTest(topic_filter=topic_filter):
+                with self.assertRaises(ValueError):
+                    PahoMQTTEdgeSubscriber(
+                        host="mqtt.internal",
+                        client_id="bari-edge-invalid-filter",
+                        ca_certs=str(self.ca),
+                        topic_filter=topic_filter,
+                        outbox=self.outbox,
+                        mqtt_module=FakeMqttModule(),
+                    )
+
     def test_reconnect_resubscribes_and_rejected_broker_is_not_marked_connected(self):
         self.subscriber._on_connect(self.client, None, None, 0, None)
         self.assertFalse(self.subscriber.snapshot().connected)
@@ -213,6 +249,8 @@ class PahoMQTTEdgeSubscriberTests(unittest.TestCase):
         ):
             self.assertIn(required, unit)
         self.assertIn("BARI_PI_MQTT_CA_CERTS=", env_example)
+        self.assertIn("BARI_PI_MQTT_TOPIC_FILTER=", env_example)
+        self.assertIn("BARI_PI_DEVICE_TOKEN", env_example)
         self.assertIn("BARI_PI_EDGE_OUTBOX_PATH=/var/lib/bari-pi-edge/outbox.sqlite", env_example)
         self.assertIn("replace-with-secret-from-approved-secret-manager", env_example)
         self.assertNotIn("BEGIN PRIVATE KEY", env_example)
