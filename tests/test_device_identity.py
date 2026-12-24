@@ -245,7 +245,7 @@ class DeviceIdentityApiTests(unittest.TestCase):
         self.assertNotIn("token_sha256", all_items.text)
         self.assertNotIn("device_token", all_items.text)
         self.assertNotIn(issued["device_token"], all_items.text)
-        self.assertNotIn(replacement.json()["device_token"], all_items.text)
+        self.assertNotIn(replacement["device_token"], all_items.text)
 
         active = self.client.get(
             "/v1/device-credentials?status=active&site_id=site-device-01",
