@@ -226,6 +226,13 @@ class DevicePoseApiTests(unittest.TestCase):
         self.assertEqual(data["above_speed_threshold_count"], 2)
         self.assertEqual(data["angular_rate_sample_count"], 2)
         self.assertIsNotNone(data["mean_quality"])
+        metrics = self.client.get("/metrics", headers=self.admin)
+        self.assertEqual(metrics.status_code, 200, metrics.text)
+        self.assertIn("bari_pi_asset_pose_samples_total 5", metrics.text)
+        self.assertIn("bari_pi_assets_with_pose_total 1", metrics.text)
+        self.assertIn("bari_pi_asset_pose_quality_mean 0.8", metrics.text)
+        self.assertNotIn("gateway-rack-01", metrics.text)
+        self.assertNotIn(self.asset["asset_id"], metrics.text)
 
     def test_pose_quality_is_authenticated_bounded_and_empty_safe(self):
         unauthorized = self.client.get(f"/v1/assets/{self.asset['asset_id']}/pose-quality")
