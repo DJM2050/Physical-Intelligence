@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 
 from bari_pi.api import create_app
-from bari_pi.db import DeviceCredentialEventRow, DeviceCredentialRow, ObservationRow
+from bari_pi.db import AssetRow, DeviceCredentialEventRow, DeviceCredentialRow, ObservationRow
 
 
 class DeviceIdentityApiTests(unittest.TestCase):
@@ -301,6 +301,23 @@ class DeviceIdentityApiTests(unittest.TestCase):
             json=payload,
         )
         self.assertEqual(unknown.status_code, 404)
+
+    def test_rotation_is_blocked_when_canonical_asset_is_inactive(self):
+        issued = self.issue().json()
+        with self.app.state.session_factory() as session:
+            asset = session.get(AssetRow, self.asset_id)
+            asset.status = "retired"
+            session.commit()
+
+        response = self.client.post(
+            f"/v1/device-credentials/{issued['credential_id']}/rotate",
+            headers=self.admin,
+            json={"expires_at": (datetime.now(timezone.utc) + timedelta(days=5)).isoformat()},
+        )
+        self.assertEqual(response.status_code, 409)
+        with self.app.state.session_factory() as session:
+            credential = session.get(DeviceCredentialRow, issued["credential_id"])
+            self.assertIsNone(credential.revoked_at)
 
     def test_expired_credential_is_rejected_after_issuance(self):
         issued = self.issue()
