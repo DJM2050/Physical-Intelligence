@@ -33,7 +33,7 @@ This repository is the standalone home for the Physical Intelligence platform. B
 | TLS Paho MQTT edge subscriber and persistent session | Implemented (optional runtime; shared API-key or asset-scoped device-token forwarding; exact domain/source subscription and asset ID required in device mode; broker acceptance pending) |
 | Idempotent single-event and atomic batch observation ingestion | Implemented (exact-content replay and conflict detection) |
 | Durable edge outbox | Implemented (SQLite persistence, capped queue, bounded exponential retry, dead-letter recovery and aggregate queue metrics; no built-in scheduler) |
-| ROS 2/Nav2 mission queue, worker and Gazebo TurtleBot launch profile | Implemented (runtime validation pending) |
+| ROS 2/Nav2 mission queue, worker and Gazebo TurtleBot launch profile | Implemented (optional separate asset-scoped device token projects feedback poses into the spatial asset scene; ROS/Gazebo runtime validation pending) |
 | Repeatable Nav2 waypoint scenario runner and worker status lifecycle | Implemented (protocol/API tests) |
 | Persisted Nav2 feedback telemetry with ordered, idempotent samples | Implemented (API and adapter tests; Gazebo runtime pending) |
 | Non-root container and hardened local Compose template | Included |
