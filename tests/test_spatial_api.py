@@ -51,7 +51,14 @@ class SpatialSceneApiTests(unittest.TestCase):
         return response.json()
 
     def test_scene_classifies_placed_unplaced_and_different_frame_assets(self):
-        placed = self.create_asset("RACK-01", location=self.pose("site-map", 10, 20, 1))
+        placed_location = {
+            **self.pose("site-map", 10, 20, 1),
+            "spatial_geometry": {
+                "primitive": "box",
+                "dimensions": {"x": 2.0, "y": 1.0, "z": 2.5},
+            },
+        }
+        placed = self.create_asset("RACK-01", location=placed_location)
         different = self.create_asset("CAMERA-01", location=self.pose("robot-odom", 2, 3, 4))
         unplaced = self.create_asset("ROOM-01", location={"building": "DC-01"})
         self.create_asset("OTHER-SITE", site="site-other", location=self.pose("site-map"))
@@ -70,6 +77,10 @@ class SpatialSceneApiTests(unittest.TestCase):
         items = {item["asset_id"]: item for item in data["assets"]}
         self.assertEqual(items[placed["asset_id"]]["placement_status"], "placed")
         self.assertEqual(items[placed["asset_id"]]["spatial_pose"]["position"], {"x": 10.0, "y": 20.0, "z": 1.0})
+        self.assertEqual(items[placed["asset_id"]]["spatial_geometry"], {
+            "primitive": "box",
+            "dimensions": {"x": 2.0, "y": 1.0, "z": 2.5},
+        })
         self.assertEqual(items[different["asset_id"]]["placement_status"], "different_frame")
         self.assertIsNone(items[different["asset_id"]]["spatial_pose"])
         self.assertEqual(items[different["asset_id"]]["declared_frame_id"], "robot-odom")
@@ -141,6 +152,28 @@ class SpatialSceneApiTests(unittest.TestCase):
         self.assertEqual(page.json()["returned_count"], 1)
         self.assertEqual(page.json()["offset"], 1)
 
+    def test_asset_write_rejects_invalid_spatial_geometry(self):
+        invalid_geometries = [
+            {"primitive": "mesh", "uri": "model.glb"},
+            {"primitive": "box", "dimensions": {"x": 1, "y": 2, "z": 0}},
+            {"primitive": "cylinder", "radius": -1, "height": 2},
+        ]
+        for index, geometry in enumerate(invalid_geometries):
+            with self.subTest(geometry=geometry):
+                response = self.client.post(
+                    "/v1/assets",
+                    headers=self.headers,
+                    json={
+                        "domain": "facilities",
+                        "site_id": "site-spatial",
+                        "asset_tag": "BAD-GEOMETRY-" + str(index),
+                        "name": "Bad geometry",
+                        "asset_type": "equipment",
+                        "location": {"spatial_geometry": geometry},
+                        "metadata": {},
+                    },
+                )
+                self.assertEqual(response.status_code, 422, response.text)
     def test_asset_write_rejects_invalid_spatial_pose(self):
         invalid_location = self.pose("site-map")
         invalid_location["spatial_pose"]["orientation"] = {
