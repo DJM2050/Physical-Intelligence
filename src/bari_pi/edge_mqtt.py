@@ -13,6 +13,7 @@ import ssl
 import threading
 from typing import Any
 
+from .core import Domain
 from .mqtt_gateway import MQTTObservationGateway
 from .outbox import DurableObservationOutbox
 
@@ -42,7 +43,7 @@ class PahoMQTTEdgeSubscriber:
         if any("#" in part for part in parts):
             raise ValueError("multi-level MQTT wildcards are not supported")
         domain = parts[3]
-        if domain != "+" and domain not in {item.value for item in __import__("bari_pi.core", fromlist=["Domain"]).Domain}:
+        if domain != "+" and domain not in {item.value for item in Domain}:
             raise ValueError("topic_filter domain must be a supported domain or +")
         source_id = parts[4]
         if not source_id or len(source_id) > 128 or (source_id != "+" and "+" in source_id):
