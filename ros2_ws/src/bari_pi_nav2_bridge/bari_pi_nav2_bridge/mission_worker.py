@@ -52,12 +52,14 @@ class BARI_PI_Nav2MissionWorker(Node):
         self.api = BARIAPIClient(api_base_url, api_key)
         pose_token = os.getenv("BARI_PI_DEVICE_POSE_TOKEN", "").strip()
         self.pose_api = BARIAPIDevicePoseClient(api_base_url, pose_token) if pose_token else None
-        try:
-            self.pose_quality = float(os.getenv("BARI_PI_DEVICE_POSE_QUALITY", "1.0"))
-        except ValueError as exc:
-            raise ValueError("BARI_PI_DEVICE_POSE_QUALITY must be numeric") from exc
-        if not math.isfinite(self.pose_quality) or not 0.0 <= self.pose_quality <= 1.0:
-            raise ValueError("BARI_PI_DEVICE_POSE_QUALITY must be between 0 and 1")
+        self.pose_quality = 1.0
+        if self.pose_api is not None:
+            try:
+                self.pose_quality = float(os.getenv("BARI_PI_DEVICE_POSE_QUALITY", "1.0"))
+            except ValueError as exc:
+                raise ValueError("BARI_PI_DEVICE_POSE_QUALITY must be numeric") from exc
+            if not math.isfinite(self.pose_quality) or not 0.0 <= self.pose_quality <= 1.0:
+                raise ValueError("BARI_PI_DEVICE_POSE_QUALITY must be between 0 and 1")
         self.nav_client = ActionClient(self, NavigateToPose, self.action_name)
         self.active_mission_id: str | None = None
         self.telemetry_interval_seconds = telemetry_interval
