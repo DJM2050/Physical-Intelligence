@@ -221,6 +221,87 @@ class DeviceIdentityApiTests(unittest.TestCase):
         self.assertNotIn("batch-atomic-valid", ids)
         self.assertNotIn("batch-atomic-invalid", ids)
 
+    def test_rotation_revokes_old_token_and_preserves_exact_scope(self):
+        issued = self.issue()
+        old = issued.json()
+        old_token = old["device_token"]
+
+        rotated = self.client.post(
+            f"/v1/device-credentials/{old['credential_id']}/rotate",
+            headers=self.admin,
+            json={"expires_at": (datetime.now(timezone.utc) + timedelta(days=30)).isoformat()},
+        )
+        self.assertEqual(rotated.status_code, 200, rotated.text)
+        replacement = rotated.json()
+        self.assertEqual(replacement["previous_credential_id"], old["credential_id"])
+        self.assertEqual(replacement["device_id"], old["device_id"])
+        self.assertEqual(replacement["site_id"], old["site_id"])
+        self.assertEqual(replacement["domain"], old["domain"])
+        self.assertEqual(replacement["source_id"], old["source_id"])
+        self.assertEqual(replacement["asset_id"], old["asset_id"])
+        self.assertEqual(replacement["token_disclosure"], "shown_once")
+        self.assertEqual(rotated.text.count(replacement["device_token"]), 1)
+
+        old_write = self.client.post(
+            "/v1/device-observations",
+            headers={"X-Device-Token": old_token},
+            json=self.observation(event_id="old-token-after-rotation"),
+        )
+        self.assertEqual(old_write.status_code, 401)
+
+        new_write = self.client.post(
+            "/v1/device-observations",
+            headers={"X-Device-Token": replacement["device_token"]},
+            json=self.observation(event_id="new-token-after-rotation"),
+        )
+        self.assertEqual(new_write.status_code, 201, new_write.text)
+
+        old_history = self.client.get(
+            f"/v1/device-credentials/{old['credential_id']}/history",
+            headers=self.admin,
+        )
+        new_history = self.client.get(
+            f"/v1/device-credentials/{replacement['credential_id']}/history",
+            headers=self.admin,
+        )
+        self.assertEqual([event["event_type"] for event in old_history.json()], ["issued", "revoked"])
+        self.assertEqual(old_history.json()[-1]["details"]["reason"], "rotated")
+        self.assertEqual(
+            old_history.json()[-1]["details"]["replacement_credential_id"],
+            replacement["credential_id"],
+        )
+        self.assertEqual([event["event_type"] for event in new_history.json()], ["issued"])
+        self.assertEqual(new_history.json()[0]["details"]["rotation_of"], old["credential_id"])
+        self.assertNotIn(old_token, old_history.text)
+        self.assertNotIn(replacement["device_token"], new_history.text)
+
+    def test_rotation_requires_admin_valid_expiry_and_unrevoked_credential(self):
+        issued = self.issue().json()
+        endpoint = f"/v1/device-credentials/{issued['credential_id']}/rotate"
+        payload = {"expires_at": (datetime.now(timezone.utc) + timedelta(days=2)).isoformat()}
+
+        unauthenticated = self.client.post(endpoint, json=payload)
+        self.assertEqual(unauthenticated.status_code, 401)
+
+        invalid_expiry = self.client.post(
+            endpoint,
+            headers=self.admin,
+            json={"expires_at": (datetime.now(timezone.utc) - timedelta(seconds=1)).isoformat()},
+        )
+        self.assertEqual(invalid_expiry.status_code, 422)
+
+        rotated = self.client.post(endpoint, headers=self.admin, json=payload)
+        self.assertEqual(rotated.status_code, 200, rotated.text)
+        already_rotated = self.client.post(endpoint, headers=self.admin, json=payload)
+        self.assertEqual(already_rotated.status_code, 409)
+
+        unknown = self.client.post(
+            f"/v1/device-credentials/{'00000000-0000-0000-0000-000000000001'}/rotate",
+            headers=self.admin,
+            json=payload,
+        )
+        self.assertEqual(unknown.status_code, 404)
+
     def test_expired_credential_is_rejected_after_issuance(self):
         issued = self.issue()
         data = issued.json()
