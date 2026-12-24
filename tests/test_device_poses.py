@@ -143,8 +143,9 @@ class DevicePoseApiTests(unittest.TestCase):
         self.assertEqual(site_map.json()["total"], 2)
         self.assertEqual(site_map.json()["poses"][0]["event_id"], "pose-history-002")
 
+        start_utc = now.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
         start = self.client.get(
-            f"/v1/assets/{self.asset['asset_id']}/pose-history?start={now.isoformat()}",
+            f"/v1/assets/{self.asset['asset_id']}/pose-history?start={start_utc}",
             headers=self.admin,
         )
         self.assertEqual(start.status_code, 200, start.text)
