@@ -55,7 +55,7 @@ Each mapping declares one numeric measurement and must include:
 - `node_id`: an explicit OPC UA NodeId. Prefer a namespace-URI form such as `nsu=urn:vendor:site01;s=Cabinet/Temperature`; numeric `ns=2;...` NodeIds are also supported for servers that require them.
 - `domain`: `robotics`, `telecom` or `facilities`.
 - `source_id`: the canonical BARI asset tag/source identifier.
-- Optional `asset_id`: canonical BARI asset UUID. When supplied, the target asset must already exist, be active, and match the mapping's domain and `source_id` tag. This allows the API to link the observation into that asset's history. Without it, the observation remains unlinked; a matching tag by itself does not authenticate a device.
+- Optional `asset_id`: canonical BARI asset UUID. When supplied, the target asset must already exist, be active, and match the mapping's domain and `source_id` tag. This allows the API to link the observation into that asset's history. Without it, the observation remains unlinked; a matching tag by itself does not authenticate a device. When `BARI_PI_DEVICE_TOKEN` is configured, `asset_id` is mandatory on every mapping and all mappings must share the same asset UUID, domain and source ID; the runner fails at startup if the file spans multiple asset scopes.
 - `metric` and `unit`: the normalized BARI observation metric and engineering unit.
 - Optional `quality`, `minimum_value` and `maximum_value` gates.
 
