@@ -422,6 +422,22 @@
     }
   }
 
+  function clearSpatialScene() {
+    spatialRequest += 1;
+    el("spatial-status").textContent = "No scene loaded";
+    el("spatial-summary").textContent = "Connect to load spatial assets.";
+    el("spatial-assets").replaceChildren(cell("No site scene loaded."));
+    const canvas = el("spatial-canvas");
+    const ctx = canvas.getContext("2d");
+    if (ctx) {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = "#0d1829";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = "#8295ac";
+      ctx.font = "18px system-ui";
+      ctx.fillText("Spatial scene not loaded", 28, 52);
+    }
+  }
   function renderSpatialScene(scene) {
     const canvas = el("spatial-canvas");
     const ctx = canvas.getContext("2d");
