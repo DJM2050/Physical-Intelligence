@@ -1811,6 +1811,9 @@ def create_app(
             raise HTTPException(status_code=404, detail="device credential not found")
         if previous.revoked_at is not None:
             raise HTTPException(status_code=409, detail="revoked device credentials cannot be rotated")
+        asset = session.get(AssetRow, previous.asset_id)
+        if asset is None or asset.status != "active":
+            raise HTTPException(status_code=409, detail="credentials cannot be rotated for an inactive asset")
 
         now = _utc_now()
         expires_at = payload.expires_at.astimezone(timezone.utc)
