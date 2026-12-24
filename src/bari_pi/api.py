@@ -180,6 +180,34 @@ class AssetPoseSampleOut(BaseModel):
     spatial_pose: SpatialPoseOut
 
 
+class AssetPoseQualityOut(BaseModel):
+    generated_at: datetime
+    asset_id: str
+    window_start: datetime
+    lookback_hours: int
+    sample_limit: int
+    min_quality: float
+    max_speed_threshold_mps: float
+    sample_count: int
+    valid_timestamp_count: int
+    invalid_timestamp_count: int
+    truncated: bool
+    mean_quality: float | None
+    below_quality_threshold_count: int
+    frame_counts: dict[str, int]
+    frame_transition_count: int
+    interval_count: int
+    mean_interval_seconds: float | None
+    max_interval_seconds: float | None
+    speed_sample_count: int
+    mean_speed_mps: float | None
+    max_speed_mps: float | None
+    above_speed_threshold_count: int
+    angular_rate_sample_count: int
+    mean_angular_rate_rad_s: float | None
+    max_angular_rate_rad_s: float | None
+    interpretation: str
+
 class AssetPoseListOut(BaseModel):
     generated_at: datetime
     asset_id: str
@@ -1151,7 +1179,7 @@ def create_app(
 
     app = FastAPI(
         title="BARI Physical Intelligence API",
-        version="0.20.0",
+        version="0.21.0",
         description="Governed observation, decision and simulation API. No physical actuation.",
     )
     app.state.engine = engine
@@ -1618,6 +1646,125 @@ def create_app(
             limit=limit,
             offset=offset,
             poses=[_asset_pose_out(row) for row in rows],
+        )
+    @app.get(
+        "/v1/assets/{asset_id}/pose-quality",
+        response_model=AssetPoseQualityOut,
+        dependencies=[Depends(require_api_key)],
+    )
+    def read_asset_pose_quality(
+        asset_id: str,
+        lookback_hours: int = Query(default=24, ge=1, le=720),
+        min_quality: float = Query(default=0.5, ge=0.0, le=1.0),
+        max_speed_mps: float = Query(default=2.0, gt=0.0, le=1000.0),
+        limit: int = Query(default=500, ge=1, le=5000),
+        session: Session = Depends(session_dependency),
+    ):
+        """Summarize pose telemetry consistency; descriptive only, not a safety alarm."""
+        try:
+            normalized_id = str(uuid.UUID(asset_id))
+        except ValueError as exc:
+            raise HTTPException(status_code=404, detail="asset not found") from exc
+        if session.get(AssetRow, normalized_id) is None:
+            raise HTTPException(status_code=404, detail="asset not found")
+        now = _utc_now()
+        window_start = now - timedelta(hours=lookback_hours)
+        all_count = int(session.scalar(
+            select(func.count(AssetPoseSampleRow.event_id)).where(
+                AssetPoseSampleRow.asset_id == normalized_id,
+                AssetPoseSampleRow.observed_at >= window_start.isoformat(),
+            )
+        ) or 0)
+        rows_desc = list(session.scalars(
+            select(AssetPoseSampleRow)
+            .where(
+                AssetPoseSampleRow.asset_id == normalized_id,
+                AssetPoseSampleRow.observed_at >= window_start.isoformat(),
+            )
+            .order_by(AssetPoseSampleRow.observed_at.desc(), AssetPoseSampleRow.event_id.desc())
+            .limit(limit + 1)
+        ))
+        truncated = all_count > limit
+        rows = list(reversed(rows_desc[:limit]))
+        frame_counts: dict[str, int] = {}
+        valid: list[tuple[AssetPoseSampleRow, datetime]] = []
+        invalid_timestamp_count = 0
+        for row in rows:
+            frame_counts[row.frame_id] = frame_counts.get(row.frame_id, 0) + 1
+            try:
+                observed = datetime.fromisoformat(row.observed_at)
+                if observed.tzinfo is None or observed.utcoffset() is None:
+                    raise ValueError("pose timestamp is not timezone-aware")
+                valid.append((row, observed.astimezone(timezone.utc)))
+            except (TypeError, ValueError):
+                invalid_timestamp_count += 1
+
+        valid_qualities = [row.quality for row, _ in valid if math.isfinite(row.quality)]
+        mean_quality = (sum(valid_qualities) / len(valid_qualities)) if valid_qualities else None
+        below_quality_count = sum(1 for value in valid_qualities if value < min_quality)
+        qualified = [(row, observed) for row, observed in valid if row.quality >= min_quality]
+
+        intervals: list[float] = []
+        speeds: list[float] = []
+        angular_rates: list[float] = []
+        frame_transitions = 0
+        for (previous, previous_time), (current, current_time) in zip(qualified, qualified[1:]):
+            delta = (current_time - previous_time).total_seconds()
+            if delta <= 0:
+                continue
+            if current.frame_id != previous.frame_id:
+                frame_transitions += 1
+                continue
+            intervals.append(delta)
+            distance = math.sqrt(
+                (current.position_x - previous.position_x) ** 2
+                + (current.position_y - previous.position_y) ** 2
+                + (current.position_z - previous.position_z) ** 2
+            )
+            speeds.append(distance / delta)
+            dot = abs(
+                previous.orientation_x * current.orientation_x
+                + previous.orientation_y * current.orientation_y
+                + previous.orientation_z * current.orientation_z
+                + previous.orientation_w * current.orientation_w
+            )
+            dot = min(1.0, max(0.0, dot))
+            angular_rates.append((2.0 * math.acos(dot)) / delta)
+
+        mean_interval = sum(intervals) / len(intervals) if intervals else None
+        mean_speed = sum(speeds) / len(speeds) if speeds else None
+        mean_angular = sum(angular_rates) / len(angular_rates) if angular_rates else None
+        return AssetPoseQualityOut(
+            generated_at=now,
+            asset_id=normalized_id,
+            window_start=window_start,
+            lookback_hours=lookback_hours,
+            sample_limit=limit,
+            min_quality=min_quality,
+            max_speed_threshold_mps=max_speed_mps,
+            sample_count=len(rows),
+            valid_timestamp_count=len(valid),
+            invalid_timestamp_count=invalid_timestamp_count,
+            truncated=truncated,
+            mean_quality=mean_quality,
+            below_quality_threshold_count=below_quality_count,
+            frame_counts=frame_counts,
+            frame_transition_count=frame_transitions,
+            interval_count=len(intervals),
+            mean_interval_seconds=mean_interval,
+            max_interval_seconds=max(intervals) if intervals else None,
+            speed_sample_count=len(speeds),
+            mean_speed_mps=mean_speed,
+            max_speed_mps=max(speeds) if speeds else None,
+            above_speed_threshold_count=sum(1 for value in speeds if value > max_speed_mps),
+            angular_rate_sample_count=len(angular_rates),
+            mean_angular_rate_rad_s=mean_angular,
+            max_angular_rate_rad_s=max(angular_rates) if angular_rates else None,
+            interpretation=(
+                "Descriptive pose-stream consistency only. Same-frame displacement and quaternion changes are calculated "
+                "between positive-time intervals with quality at or above the selected threshold. No localization "
+                "accuracy, calibrated alarm or physical safety condition is inferred."
+            ),
         )
     @app.get(
         "/v1/assets/{asset_id}/digital-twin",
