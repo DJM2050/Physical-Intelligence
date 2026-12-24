@@ -3,7 +3,10 @@ import unittest
 from datetime import datetime, timezone
 from types import SimpleNamespace
 
-from bari_pi_nav2_bridge.telemetry import nav2_feedback_to_device_pose_payload, nav2_feedback_to_payload
+from bari_pi_nav2_bridge.telemetry import (
+    nav2_feedback_to_device_pose_payload,
+    nav2_feedback_to_payload,
+)
 
 
 def ros_duration(seconds, nanoseconds=0):
@@ -88,80 +91,6 @@ class Nav2TelemetryAdapterTests(unittest.TestCase):
                 sequence=1,
             )
 
-
-    def test_device_pose_adapter_preserves_declared_frame_and_normalizes_quaternion(self):
-        feedback = SimpleNamespace(
-            current_pose=SimpleNamespace(
-                header=SimpleNamespace(frame_id="map"),
-                pose=SimpleNamespace(
-                    position=SimpleNamespace(x=1.25, y=-0.5, z=0.2),
-                    orientation=SimpleNamespace(x=0.0, y=0.0, z=0.0, w=0.999),
-                ),
-            )
-        )
-        observed = datetime(2026, 12, 24, 10, 0, tzinfo=timezone.utc)
-        result = nav2_feedback_to_device_pose_payload(
-            feedback, event_id="mission-01:3", quality=0.95, observed_at=observed,
-        )
-        self.assertEqual(result["event_id"], "mission-01:3")
-        self.assertEqual(result["observed_at"], observed.isoformat())
-        self.assertEqual(result["quality"], 0.95)
-        self.assertEqual(result["spatial_pose"]["frame_id"], "map")
-        self.assertAlmostEqual(result["spatial_pose"]["position"]["z"], 0.2)
-        self.assertAlmostEqual(result["spatial_pose"]["orientation"]["w"], 1.0)
-
-    def test_device_pose_adapter_rejects_missing_frame_pose_or_bad_quality(self):
-        base_pose = SimpleNamespace(
-            header=SimpleNamespace(frame_id="map"),
-            pose=SimpleNamespace(
-                position=SimpleNamespace(x=1.0, y=2.0, z=0.0),
-                orientation=SimpleNamespace(x=0.0, y=0.0, z=0.0, w=1.0),
-            ),
-        )
-        with self.assertRaises(ValueError):
-            nav2_feedback_to_device_pose_payload(
-                SimpleNamespace(current_pose=SimpleNamespace(pose=base_pose.pose)),
-                event_id="missing-frame",
-            )
-        with self.assertRaises(ValueError):
-            nav2_feedback_to_device_pose_payload(
-                SimpleNamespace(current_pose=SimpleNamespace(header=base_pose.header, pose=None)),
-                event_id="missing-pose",
-            )
-        for quality in (True, -0.1, 1.1, float("nan"), float("inf"), "bad"):
-            with self.subTest(quality=quality):
-                with self.assertRaises(ValueError):
-                    nav2_feedback_to_device_pose_payload(
-                        SimpleNamespace(current_pose=base_pose),
-                        event_id="bad-quality",
-                        quality=quality,
-                    )
-
-    def test_device_pose_adapter_rejects_invalid_quaternion_and_timestamp(self):
-        invalid_pose = SimpleNamespace(
-            header=SimpleNamespace(frame_id="map"),
-            pose=SimpleNamespace(
-                position=SimpleNamespace(x=1.0, y=2.0, z=0.0),
-                orientation=SimpleNamespace(x=0.0, y=0.0, z=0.0, w=2.0),
-            ),
-        )
-        with self.assertRaises(ValueError):
-            nav2_feedback_to_device_pose_payload(
-                SimpleNamespace(current_pose=invalid_pose), event_id="bad-quaternion",
-            )
-        valid_pose = SimpleNamespace(
-            header=SimpleNamespace(frame_id="map"),
-            pose=SimpleNamespace(
-                position=SimpleNamespace(x=1.0, y=2.0, z=0.0),
-                orientation=SimpleNamespace(x=0.0, y=0.0, z=0.0, w=1.0),
-            ),
-        )
-        with self.assertRaises(ValueError):
-            nav2_feedback_to_device_pose_payload(
-                SimpleNamespace(current_pose=valid_pose),
-                event_id="naive-time",
-                observed_at=datetime(2026, 12, 24, 10, 0),
-            )
     def test_device_pose_adapter_preserves_frame_and_normalizes_quaternion(self):
         feedback = SimpleNamespace(
             current_pose=SimpleNamespace(
@@ -228,5 +157,7 @@ class Nav2TelemetryAdapterTests(unittest.TestCase):
             nav2_feedback_to_device_pose_payload(
                 valid, event_id="naive-time", observed_at=datetime(2026, 12, 24, 10, 0),
             )
+
+
 if __name__ == "__main__":
     unittest.main()
