@@ -33,6 +33,20 @@ An optional `location.spatial_pose` describes an absolute pose in a declared sit
 
 XYZ values are meters in the declared frame. Orientation is an XYZW unit quaternion. The API rejects non-finite values, unreasonable coordinate magnitudes, unknown pose fields and non-normalized quaternions. The scene endpoint returns only poses whose declared `frame_id` matches the requested frame. It does not infer transforms from parent assets or convert frames. See [README](README.md#site-spatial-scene-and-coordinate-frame-contract).
 
+An optional `location.spatial_geometry` describes a bounded primitive footprint in meters without external model files:
+
+```json
+{
+  "spatial_geometry": {
+    "primitive": "box",
+    "dimensions": {"x": 2.0, "y": 1.0, "z": 2.5}
+  }
+}
+```
+
+Supported primitives are `box` (positive XYZ dimensions), `cylinder` (positive radius and height) and `sphere` (positive radius). Unsupported mesh URIs, arbitrary geometry keys, non-finite values, zero/negative dimensions and dimensions above the configured bound are rejected. The scene API returns these dimensions as descriptive rendering hints; they are not measured equipment dimensions or collision-certified geometry.
+
+
 
 Parent assets must exist and be active when a child is created or re-parented. A parent must share the child’s domain and site. The hierarchy is limited to 50 levels and cycles are rejected. A parent cannot be retired while it has active children.
 
