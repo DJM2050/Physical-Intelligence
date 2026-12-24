@@ -479,6 +479,18 @@
           const sy = height - pad - (height - 2 * pad - spanY * scale) / 2 - (point.y - minY) * scale;
           ctx.fillStyle = "#63d5e6";
           ctx.beginPath(); ctx.arc(sx, sy, 7, 0, Math.PI * 2); ctx.fill();
+          const q = point.asset.spatial_pose.orientation;
+          const yaw = Math.atan2(
+            2 * (Number(q.w) * Number(q.z) + Number(q.x) * Number(q.y)),
+            1 - 2 * (Number(q.y) * Number(q.y) + Number(q.z) * Number(q.z))
+          );
+          const vx = (Math.cos(yaw) - Math.sin(yaw)) * 0.8660254038;
+          const vy = (Math.cos(yaw) + Math.sin(yaw)) * 0.5;
+          const endX = sx + vx * 24;
+          const endY = sy - vy * 24;
+          ctx.strokeStyle = "#63d5e6";
+          ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(endX, endY); ctx.stroke();
           ctx.fillStyle = "#e8eef7";
           ctx.font = "12px system-ui";
           ctx.fillText(point.asset.asset_tag, sx + 11, sy - 8);
