@@ -46,6 +46,52 @@ class SpatialPose:
         }
 
 
+@dataclass(frozen=True)
+class SpatialGeometry:
+    """Bounded primitive geometry expressed in meters."""
+
+    primitive: str
+    dimensions: dict[str, float]
+
+    def as_dict(self) -> dict[str, Any]:
+        return {"primitive": self.primitive, "dimensions": dict(self.dimensions)}
+
+
+def parse_spatial_geometry(location: Any) -> SpatialGeometry | None:
+    """Parse an optional box, cylinder or sphere geometry descriptor."""
+    if not isinstance(location, dict):
+        raise ValueError("location must be an object")
+    if "spatial_geometry" not in location:
+        return None
+    raw = location["spatial_geometry"]
+    if not isinstance(raw, dict) or not isinstance(raw.get("primitive"), str):
+        raise ValueError("location.spatial_geometry must contain a primitive")
+    primitive = raw["primitive"]
+    if primitive == "box":
+        if set(raw) != {"primitive", "dimensions"}:
+            raise ValueError("box geometry must contain only primitive and dimensions")
+        dimensions = raw["dimensions"]
+        if not isinstance(dimensions, dict) or set(dimensions) != {"x", "y", "z"}:
+            raise ValueError("box dimensions must contain exactly x, y and z")
+        values = {axis: _finite_number(dimensions[axis], "box dimension", bound=1000.0) for axis in ("x", "y", "z")}
+    elif primitive == "cylinder":
+        if set(raw) != {"primitive", "radius", "height"}:
+            raise ValueError("cylinder geometry must contain only primitive, radius and height")
+        values = {
+            "radius": _finite_number(raw["radius"], "cylinder radius", bound=1000.0),
+            "height": _finite_number(raw["height"], "cylinder height", bound=1000.0),
+        }
+    elif primitive == "sphere":
+        if set(raw) != {"primitive", "radius"}:
+            raise ValueError("sphere geometry must contain only primitive and radius")
+        values = {"radius": _finite_number(raw["radius"], "sphere radius", bound=1000.0)}
+    else:
+        raise ValueError("spatial_geometry primitive must be box, cylinder or sphere")
+    if any(value <= 0 for value in values.values()):
+        raise ValueError("spatial geometry dimensions must be greater than zero")
+    return SpatialGeometry(primitive=primitive, dimensions=values)
+
+
 def parse_spatial_pose(location: Any) -> SpatialPose | None:
     """Parse optional location.spatial_pose and reject ambiguous/unsafe values."""
     if not isinstance(location, dict):
