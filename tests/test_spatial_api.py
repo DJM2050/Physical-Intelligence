@@ -86,6 +86,19 @@ class SpatialSceneApiTests(unittest.TestCase):
         self.assertEqual(items[different["asset_id"]]["declared_frame_id"], "robot-odom")
         self.assertEqual(items[unplaced["asset_id"]]["placement_status"], "unplaced")
 
+    def test_static_and_unplaced_pose_provenance_is_explicit(self):
+        static_asset = self.create_asset("STATIC-POSE-01", location=self.pose("site-map", 4, 5, 1))
+        unplaced_asset = self.create_asset("UNPLACED-POSE-01", location={"building": "DC-01"})
+        response = self.client.get(
+            "/v1/sites/site-spatial/spatial-scene?frame_id=site-map",
+            headers=self.headers,
+        )
+        self.assertEqual(response.status_code, 200, response.text)
+        items = {item["asset_id"]: item for item in response.json()["assets"]}
+        self.assertEqual(items[static_asset["asset_id"]]["pose_source"], "asset_location")
+        self.assertIsNone(items[static_asset["asset_id"]]["pose_observed_at"])
+        self.assertEqual(items[unplaced_asset["asset_id"]]["pose_source"], "none")
+        self.assertIsNone(items[unplaced_asset["asset_id"]]["spatial_pose"])
     def test_scene_uses_parent_hierarchy_as_metadata_without_inventing_transform(self):
         parent = self.create_asset("ROOM-02", location=self.pose("site-map", 5, 5, 0))
         child = self.create_asset(
