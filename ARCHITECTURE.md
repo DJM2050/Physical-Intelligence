@@ -14,30 +14,30 @@ The current runnable service is a single-process FastAPI/SQLAlchemy reference im
 
 ## Implemented service slice
 
-1. **API ingress:** FastAPI endpoints with explicitly configured shared API-key authentication.
-2. **MQTT event bridge:** broker-independent topic/payload validation and HTTPS forwarding into the observation API.
-3. **Edge durability:** optional local SQLite outbox stores validated events before forwarding, retries at least once and retains dead-letter metadata; single writes are idempotent and API batch ingestion is atomic.
-3a. **Broker subscriber:** optional Paho MQTT 3.1.1 TLS client subscribes to the BARI topic filter, uses a persistent session and acknowledges QoS 1/2 messages only after local outbox commit; a separate flusher forwards to the authenticated API.
-4. **Perception contract:** structured detector outputs are validated and mapped into domain-specific inspection findings; a model-neutral local ONNX Runtime provider and a separate experimental Ultralytics adapter can emit the shared normalized frame contract. Model training, weights provenance and domain validation remain external responsibilities; the Ultralytics path is license-gated.
-5. **Contracts:** typed domain observations, action classes, robot mission requests, detector results and bounded input validation.
-6. **Persistence:** canonical asset registry and hierarchy, append-only asset change events, observations and inspection findings, decision audits, simulated executions, robot mission records, ordered Nav2 telemetry, hashed device credentials and lifecycle events, plus append-only asset pose samples attributed to the credential version that authenticated each sample.
-7. **Spatial projection:** optional absolute asset poses and bounded primitive geometry are validated in declared site frames. Device-authenticated pose samples are append-only; latest source, timestamp and reported quality flow into the bounded spatial-scene API and local console. The system never infers transforms between frames.
-7. **Twin projection:** deterministic domain/metric/unit rules project telemetry into NORMAL, WARNING, CRITICAL or UNKNOWN states.
-8. **Vision evaluation:** explicit domain/label/confidence rules produce explainable findings and recommendations for telecom, facilities and robotics.
-9. **Robot planning:** deterministic A* grid navigation checks obstacles and an illustrative battery reserve; it does not issue movement commands.
-10. **Scenario runner:** baseline, degraded and critical synthetic scenarios generate and persist events across three domains.
-11. **ROS 2/Nav2 adapter:** simulation-only mission worker, bounded API mission queue, atomic claim, Nav2 `NavigateToPose` action client, persisted result lifecycle and throttled feedback telemetry.
-12. **Mission analytics:** read-only per-mission summary over ordered feedback samples, with distance reduction, recovery count and absolute tracking-error aggregates.
-13. **Fleet analytics and replay:** filtered fleet/per-robot aggregates and paginated historical feedback replay; replay has no ROS publisher or mission mutation path.
-14. **Validation:** API/unit tests, ROS-independent mission and telemetry adapter tests, database migrations, Compose validation and CLI simulations; full Gazebo runtime validation is a local acceptance step.
-15. **Observation analytics:** bounded historical-window query with per-source robust baselines, explicit quality controls, interpretable deviation scores and read-only findings.
-16. **Time-series history:** quality-filtered UTC bucket aggregates over persisted observations; a bounded read-only export supports external analysis and historical twin views.
-17. **Twin history replay:** reconstructs deterministic rules-based twin projections from stored observations in chronological observation-time order; the replay is read-only and bounded.
-18. **Observability:** authenticated Prometheus exposition of bounded simulation-only aggregate gauges and an importable Grafana fleet dashboard; a private scrape proxy must inject the API key without exposing it to browsers.
-19. **Asset twin snapshot:** one read-only endpoint combines the canonical asset record, bounded per-metric descriptive telemetry, rules-based risk, source-time freshness and linked inspection count/latest risk; canonical asset UUIDs are preserved through twin projections.
-20. **Operator console:** same-origin static browser interface for paginated asset inventory, twin snapshots, anomaly review, lifecycle history, spatial pose/geometry, same-frame trajectory, pose-quality inspection and recent linked observations. The API key is held in page memory only; assets are bundled locally; the shell uses a restrictive CSP. The console is read-only and includes a restrained animated reference flow with reduced-motion support.
-21. **Offline vision evaluation:** bounded, versioned detector-output manifest and deterministic one-to-one IoU matching; per-class precision/recall/F1/101-point AP plus micro/macro summaries. This scores supplied labeled splits only and does not run inference or claim model generalization.
-22. **Robust asset anomaly analysis:** separate prior baseline and current lookback windows per metric/unit; median/MAD with IQR and zero-variance fallback, explicit insufficient-baseline state, bounded samples and anomaly candidates. Statistical screening only; no trained prediction, diagnosis or physical action.
+- **API ingress:** FastAPI endpoints with explicitly configured shared API-key authentication.
+- **MQTT event bridge:** broker-independent topic/payload validation and HTTPS forwarding into the observation API.
+- **Edge durability:** optional local SQLite outbox stores validated events before forwarding, retries at least once and retains dead-letter metadata; single writes are idempotent and API batch ingestion is atomic.
+- **Broker subscriber:** optional Paho MQTT 3.1.1 TLS client subscribes to the BARI topic filter, uses a persistent session and acknowledges QoS 1/2 messages only after local outbox commit; a separate flusher forwards to the authenticated API.
+- **Perception contract:** structured detector outputs are validated and mapped into domain-specific inspection findings; a model-neutral local ONNX Runtime provider and a separate experimental Ultralytics adapter can emit the shared normalized frame contract. Model training, weights provenance and domain validation remain external responsibilities; the Ultralytics path is license-gated.
+- **Contracts:** typed domain observations, action classes, robot mission requests, detector results and bounded input validation.
+- **Persistence:** canonical asset registry and hierarchy, append-only asset change events, observations and inspection findings, decision audits, simulated executions, robot mission records, ordered Nav2 telemetry, hashed device credentials and lifecycle events, plus append-only asset pose samples attributed to the credential version that authenticated each sample.
+- **Spatial projection:** optional absolute asset poses and bounded primitive geometry are validated in declared site frames. Device-authenticated pose samples are append-only; latest source, timestamp and reported quality flow into the bounded spatial-scene API and local console. The system never infers transforms between frames.
+- **Twin projection:** deterministic domain/metric/unit rules project telemetry into NORMAL, WARNING, CRITICAL or UNKNOWN states.
+- **Vision evaluation:** explicit domain/label/confidence rules produce explainable findings and recommendations for telecom, facilities and robotics.
+- **Robot planning:** deterministic A* grid navigation checks obstacles and an illustrative battery reserve; it does not issue movement commands.
+- **Scenario runner:** baseline, degraded and critical synthetic scenarios generate and persist events across three domains.
+- **ROS 2/Nav2 adapter:** simulation-only mission worker, bounded API mission queue, atomic claim, Nav2 `NavigateToPose` action client, persisted result lifecycle and throttled feedback telemetry.
+- **Mission analytics:** read-only per-mission summary over ordered feedback samples, with distance reduction, recovery count and absolute tracking-error aggregates.
+- **Fleet analytics and replay:** filtered fleet/per-robot aggregates and paginated historical feedback replay; replay has no ROS publisher or mission mutation path.
+- **Validation:** API/unit tests, ROS-independent mission and telemetry adapter tests, database migrations, Compose validation and CLI simulations; full Gazebo runtime validation is a local acceptance step.
+- **Observation analytics:** bounded historical-window query with per-source robust baselines, explicit quality controls, interpretable deviation scores and read-only findings.
+- **Time-series history:** quality-filtered UTC bucket aggregates over persisted observations; a bounded read-only export supports external analysis and historical twin views.
+- **Twin history replay:** reconstructs deterministic rules-based twin projections from stored observations in chronological observation-time order; the replay is read-only and bounded.
+- **Observability:** authenticated Prometheus exposition of bounded simulation-only aggregate gauges and an importable Grafana fleet dashboard; a private scrape proxy must inject the API key without exposing it to browsers.
+- **Asset twin snapshot:** one read-only endpoint combines the canonical asset record, bounded per-metric descriptive telemetry, rules-based risk, source-time freshness and linked inspection count/latest risk; canonical asset UUIDs are preserved through twin projections.
+- **Operator console:** same-origin static browser interface for paginated asset inventory, twin snapshots, anomaly review, lifecycle history, spatial pose/geometry, same-frame trajectory, pose-quality inspection and recent linked observations. The API key is held in page memory only; assets are bundled locally; the shell uses a restrictive CSP. The console is read-only and includes a restrained animated reference flow with reduced-motion support.
+- **Offline vision evaluation:** bounded, versioned detector-output manifest and deterministic one-to-one IoU matching; per-class precision/recall/F1/101-point AP plus micro/macro summaries. This scores supplied labeled splits only and does not run inference or claim model generalization.
+- **Robust asset anomaly analysis:** separate prior baseline and current lookback windows per metric/unit; median/MAD with IQR and zero-variance fallback, explicit insufficient-baseline state, bounded samples and anomaly candidates. Statistical screening only; no trained prediction, diagnosis or physical action.
 
 ## Design references and visual grammar
 
