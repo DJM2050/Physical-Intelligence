@@ -154,7 +154,53 @@ not a navigation-quality guarantee or a safety threshold.
 
 The field mapping follows the [Nav2 Lyrical `NavigateToPose` action contract](https://api.nav2.org/actions/lyrical/navigatetopose.html).
 
-## 7. Fleet analytics and historical replay
+## 7. Project Nav2 feedback into the asset spatial scene
+
+The simulation worker can optionally publish the current Nav2 pose as device-authenticated asset telemetry. This is deliberately separate from the mission-control API key:
+
+- `BARI_PI_API_KEY` remains required for simulation mission queue, claim, status and mission telemetry operations.
+- `BARI_PI_DEVICE_POSE_TOKEN` is an optional asset-scoped credential used only for `POST /v1/device-poses`.
+- `BARI_PI_DEVICE_POSE_QUALITY` is an optional operator-supplied sample-quality annotation from 0 to 1; it defaults to `1.0` and is not calculated localization confidence.
+
+Register the simulation robot as an active canonical asset first. Use `domain=robotics`, the same `site_id` used by the device credential, and an `asset_tag` that will be used as `source_id`. For the reference robot, `bari-tb3-sim-01` is a suitable asset tag. Record the returned `asset_id`.
+
+Issue a separate device credential for that asset using the management API key:
+
+```bash
+curl --fail-with-body -X POST "$BARI_PI_API_BASE_URL/v1/device-credentials" \
+  -H "X-API-Key: $BARI_PI_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "device_id": "bari-tb3-sim-01-nav2",
+    "site_id": "site-lab-01",
+    "domain": "robotics",
+    "source_id": "bari-tb3-sim-01",
+    "asset_id": "REPLACE-WITH-REGISTERED-ASSET-UUID",
+    "expires_at": "2027-01-01T00:00:00Z"
+  }'
+```
+
+The UUID and expiry are placeholders; use the registered active asset and a valid future expiry. Store the returned `device_token` in the simulation host's approved secret store and export it as `BARI_PI_DEVICE_POSE_TOKEN`. Do not place it in launch files, ROS parameters, shell history, source control or mission payloads.
+
+With the same isolated simulation environment, start the worker as usual and supply:
+
+```bash
+export BARI_PI_SIMULATION_ONLY=1
+export ROS_DOMAIN_ID=42
+export BARI_PI_API_BASE_URL="http://127.0.0.1:8000"
+export BARI_PI_API_KEY="your-local-simulation-api-key"
+export BARI_PI_DEVICE_POSE_TOKEN="read-from-approved-secret-manager"
+export BARI_PI_DEVICE_POSE_QUALITY=1.0
+bash scripts/launch_bari_nav2_simulation.sh
+```
+
+When a `NavigateToPose` feedback sample is received, the worker continues to write mission feedback with the admin key. Separately, it submits the reported `current_pose` with the device token. The pose adapter preserves `PoseStamped.header.frame_id` exactly, normalizes the quaternion within the accepted tolerance, and uses host UTC time because ROS simulated time is not necessarily a wall-clock timestamp. No map/odom transform is inferred. If the API is unavailable or the token is invalid, the pose report is logged as best-effort telemetry and does not change the Nav2 goal.
+
+The spatial scene endpoint will then use the latest stored pose sample for this asset. The selected viewer frame must exactly match the Nav2 feedback frame (normally `map` in this simulation). A different frame is reported as `different_frame`; the static registration pose is only used when no device pose sample exists. The per-asset pose-history and pose-quality endpoints provide the stored observations and descriptive sample-stream statistics.
+
+This integration reports simulation state only. It is not a calibrated localization result, does not certify pose quality, and does not issue or authorize movement. Keep the simulation network isolated and never reuse the simulation device credential for a physical robot.
+
+## 8. Fleet analytics and historical replay
 
 Read a bounded fleet summary across simulation missions:
 
@@ -188,7 +234,7 @@ status or invoke the mission worker. It is an inspection/export interface,
 not a time-stepped simulator.
 
 
-## 8. Tests
+## 9. Tests
 
 The main BARI Physical Intelligence CI compiles the ROS package source and runs ROS-independent mission protocol/API-client tests. It does not install ROS, run colcon or launch Gazebo. On a Lyrical host, run:
 
@@ -201,7 +247,7 @@ colcon test-result --verbose
 
 The checked-in CI does not claim to have launched Gazebo. Runtime navigation must be verified on a machine with the actual Lyrical/Jetty/Nav2 stack, GUI/display support or a configured headless simulation and a ready Nav2 lifecycle.
 
-## Operational and safety boundaries
+## 10. Operational and safety boundaries
 
 - The worker requires an explicit environment gate: `BARI_PI_SIMULATION_ONLY=1`; the launcher and scenario runner do not silently set it.
 - The worker requires `use_sim_time=true`; the included launch sets it.
