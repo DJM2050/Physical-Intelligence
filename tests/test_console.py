@@ -64,6 +64,13 @@ class OperatorConsoleSecurityTests(unittest.TestCase):
         self.assertIn("asset-history", html_ids)
         self.assertIn("recent-observations", html_ids)
         self.assertIn("observations-count", html_ids)
+        self.assertIn("spatial-canvas", html_ids)
+        self.assertIn("spatial-site", html_ids)
+        self.assertIn("spatial-frame", html_ids)
+        self.assertIn("spatial-refresh-button", html_ids)
+        self.assertIn("/v1/sites/", javascript)
+        self.assertIn("different_frame", javascript)
+        self.assertIn("getContext(\"2d\")", javascript)
 
     def test_console_is_only_a_shell_and_data_api_remains_authenticated(self):
         page = self.client.get("/console")
