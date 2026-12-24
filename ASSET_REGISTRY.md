@@ -19,6 +19,21 @@ Each asset has:
 
 `location` is a JSON object limited to 4 KiB. `metadata` is a JSON object limited to 16 KiB. Both must be finite JSON-compatible values. Do not put credentials, private keys, tokens, employee information or production secrets in these fields.
 
+An optional `location.spatial_pose` describes an absolute pose in a declared site coordinate frame:
+
+```json
+{
+  "spatial_pose": {
+    "frame_id": "site-map",
+    "position": {"x": 10.0, "y": 20.0, "z": 1.5},
+    "orientation": {"x": 0.0, "y": 0.0, "z": 0.0, "w": 1.0}
+  }
+}
+```
+
+XYZ values are meters in the declared frame. Orientation is an XYZW unit quaternion. The API rejects non-finite values, unreasonable coordinate magnitudes, unknown pose fields and non-normalized quaternions. The scene endpoint returns only poses whose declared `frame_id` matches the requested frame. It does not infer transforms from parent assets or convert frames. See [README](README.md#site-spatial-scene-and-coordinate-frame-contract).
+
+
 Parent assets must exist and be active when a child is created or re-parented. A parent must share the child’s domain and site. The hierarchy is limited to 50 levels and cycles are rejected. A parent cannot be retired while it has active children.
 
 ## API
