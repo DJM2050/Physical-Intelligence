@@ -573,7 +573,10 @@
     const inspector = el("spatial-inspector");
     inspector.replaceChildren(cell("Loading pose quality and recent history for " + asset.asset_tag + "…"));
     const qualityPath = "/v1/assets/" + encodeURIComponent(asset.asset_id) + "/pose-quality?lookback_hours=24&min_quality=0.5&max_speed_mps=2.0&limit=500";
-    const historyPath = "/v1/assets/" + encodeURIComponent(asset.asset_id) + "/pose-history?limit=20";
+    const trailFrame = asset.declared_frame_id || el("spatial-frame").value.trim();
+    const historyParams = new URLSearchParams({limit: "100", offset: "0"});
+    if (trailFrame) historyParams.set("frame_id", trailFrame);
+    const historyPath = "/v1/assets/" + encodeURIComponent(asset.asset_id) + "/pose-history?" + historyParams.toString();
     try {
       const [quality, history] = await Promise.all([api(qualityPath), api(historyPath)]);
       inspector.replaceChildren();
@@ -609,6 +612,75 @@
       interpretation.className = "spatial-quality-note";
       interpretation.textContent = quality.interpretation;
       inspector.append(interpretation);
+      const trailTitle = document.createElement("h4");
+      trailTitle.textContent = "Recent trajectory · " + (history.frame_id || trailFrame || "unfiltered");
+      inspector.append(trailTitle);
+      const trailCanvas = document.createElement("canvas");
+      trailCanvas.width = 760;
+      trailCanvas.height = 180;
+      trailCanvas.className = "spatial-trail-canvas";
+      trailCanvas.setAttribute("role", "img");
+      trailCanvas.setAttribute("aria-label", "Recent XY trajectory in one declared coordinate frame");
+      inspector.append(trailCanvas);
+      const trailContext = trailCanvas.getContext("2d");
+      const frameForTrail = history.frame_id || trailFrame;
+      const trailPoints = (history.poses || [])
+        .filter((sample) => sample.spatial_pose && sample.spatial_pose.frame_id === frameForTrail)
+        .map((sample) => sample.spatial_pose.position);
+      if (trailContext) {
+        const width = trailCanvas.width;
+        const height = trailCanvas.height;
+        const padding = 28;
+        trailContext.fillStyle = "#0d1829";
+        trailContext.fillRect(0, 0, width, height);
+        trailContext.strokeStyle = "#29415a";
+        trailContext.lineWidth = 1;
+        trailContext.beginPath();
+        trailContext.moveTo(padding, height - padding);
+        trailContext.lineTo(width - padding, height - padding);
+        trailContext.stroke();
+        trailContext.beginPath();
+        trailContext.moveTo(padding, padding);
+        trailContext.lineTo(padding, height - padding);
+        trailContext.stroke();
+        if (trailPoints.length) {
+          const xs = trailPoints.map((point) => Number(point.x));
+          const ys = trailPoints.map((point) => Number(point.y));
+          const minX = Math.min(...xs);
+          const maxX = Math.max(...xs);
+          const minY = Math.min(...ys);
+          const maxY = Math.max(...ys);
+          const spanX = Math.max(0.25, maxX - minX);
+          const spanY = Math.max(0.25, maxY - minY);
+          const screenPoint = (point) => ({
+            x: padding + (Number(point.x) - minX) / spanX * (width - 2 * padding),
+            y: height - padding - (Number(point.y) - minY) / spanY * (height - 2 * padding),
+          });
+          trailContext.strokeStyle = "#63d5e6";
+          trailContext.lineWidth = 3;
+          trailContext.beginPath();
+          trailPoints.forEach((point, index) => {
+            const screen = screenPoint(point);
+            if (index === 0) trailContext.moveTo(screen.x, screen.y);
+            else trailContext.lineTo(screen.x, screen.y);
+          });
+          trailContext.stroke();
+          trailPoints.forEach((point, index) => {
+            const screen = screenPoint(point);
+            trailContext.fillStyle = index === trailPoints.length - 1 ? "#6ee7b7" : "#e8eef7";
+            trailContext.beginPath();
+            trailContext.arc(screen.x, screen.y, index === trailPoints.length - 1 ? 5 : 3, 0, Math.PI * 2);
+            trailContext.fill();
+          });
+          trailContext.fillStyle = "#93a7bf";
+          trailContext.font = "11px system-ui";
+          trailContext.fillText("X " + minX.toFixed(2) + " to " + maxX.toFixed(2) + " m · Y " + minY.toFixed(2) + " to " + maxY.toFixed(2) + " m", padding, 16);
+        } else {
+          trailContext.fillStyle = "#93a7bf";
+          trailContext.font = "13px system-ui";
+          trailContext.fillText("No samples in this declared frame", padding, 48);
+        }
+      }
       const historyTitle = document.createElement("h4"); historyTitle.textContent = "Recent pose samples"; inspector.append(historyTitle);
       const samples = document.createElement("div"); samples.className = "spatial-history-list";
       const recent = (history.poses || []).slice().reverse().slice(0, 10);
