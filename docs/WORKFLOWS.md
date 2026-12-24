@@ -32,7 +32,7 @@ sequenceDiagram
   C->>C: Verify certificate, status, timestamp and range
   C->>Q: Enqueue normalized event
   Q-->>C: Durable commit
-  C-->>O: No write or method call
+  Note over C,O: Collector is read-only; no write or method-call interface is exposed.
   Q->>A: HTTPS forward
   A->>A: Validate identity and persist
 ```
