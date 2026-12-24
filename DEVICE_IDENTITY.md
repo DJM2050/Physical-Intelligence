@@ -82,7 +82,7 @@ curl --fail-with-body -X POST "$BARI_PI_URL/v1/device-poses" \
   }'
 ```
 
-The token binds the sample to one registered active asset, site, domain and source; the payload cannot select another asset. Pose events are append-only and idempotent by event ID: an identical retry returns the stored sample, while changed content under the same ID returns HTTP 409. Position values are meters in the declared frame. The quaternion must be normalized; small rounding error is normalized on input.
+The token binds the sample to one registered active asset, site, domain and source; the payload cannot select another asset. Pose events are append-only and idempotent by event ID: an identical retry returns the stored sample, while changed content under the same ID returns HTTP 409. Each sample records the exact credential ID that authenticated it, so pose history remains attributable across token rotation without retaining the bearer secret. Position values are meters in the declared frame. The quaternion must be normalized; small rounding error is normalized on input.
 
 Administrators can read the bounded chronological record at `GET /v1/assets/{asset_id}/pose-history`, optionally filtering by frame ID and timezone-aware start/end timestamps. The site spatial scene uses the latest persisted device pose for an asset where one exists. A latest pose in another frame is reported as `different_frame`; the API does not silently fall back to an older static registration pose or transform coordinates.
 
