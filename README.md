@@ -29,7 +29,7 @@ This repository is the standalone home for the Physical Intelligence platform. B
 | Offline detector evaluation and release-quality gates | Implemented (confidence-ranked one-to-one IoU matching, per-class precision/recall/F1/AP, macro/micro metrics, model hash provenance and bounded versioned CLI; configurable global/class thresholds fail closed with exit code 3; real labeled split acceptance pending) |
 | Experimental Ultralytics inference | Optional only (AGPL/Enterprise licensing review required before proprietary/commercial use) |
 | MQTT topic/payload validation and authenticated HTTPS API forwarding | Implemented |
-| TLS Paho MQTT edge subscriber and persistent session | Implemented (optional runtime; shared API-key or asset-scoped device-token forwarding; broker acceptance pending) |
+| TLS Paho MQTT edge subscriber and persistent session | Implemented (optional runtime; shared API-key or asset-scoped device-token forwarding; exact domain/source subscription and asset ID required in device mode; broker acceptance pending) |
 | Idempotent single-event and atomic batch observation ingestion | Implemented (exact-content replay and conflict detection) |
 | Durable edge outbox | Implemented (SQLite persistence, capped queue, bounded exponential retry, dead-letter recovery and aggregate queue metrics; no built-in scheduler) |
 | ROS 2/Nav2 mission queue, worker and Gazebo TurtleBot launch profile | Implemented (runtime validation pending) |
