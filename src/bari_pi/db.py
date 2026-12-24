@@ -175,6 +175,7 @@ class AssetPoseSampleRow(Base):
 
     event_id: Mapped[str] = mapped_column(String(128), primary_key=True)
     asset_id: Mapped[str] = mapped_column(String(36), ForeignKey("assets.asset_id"), nullable=False, index=True)
+    credential_id: Mapped[str] = mapped_column(String(36), ForeignKey("device_credentials.credential_id"), nullable=False, index=True)
     device_id: Mapped[str] = mapped_column(String(128), nullable=False, index=True)
     site_id: Mapped[str] = mapped_column(String(128), nullable=False, index=True)
     domain: Mapped[str] = mapped_column(String(32), nullable=False)
