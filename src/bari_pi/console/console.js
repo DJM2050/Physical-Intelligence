@@ -522,6 +522,7 @@
       showError("");
       await loadAssets();
       if (selectedAssetId) await loadTwin(selectedAssetId);
+      await loadSpatialScene();
       status("Connected", true);
       el("snapshot-meta").textContent = "Inventory refreshed " + new Date().toLocaleString();
     } catch (error) {
@@ -543,7 +544,11 @@
       el("api-key").placeholder = "Key held in memory until disconnect or page close";
       status("Connected", true);
       el("snapshot-meta").textContent = "Inventory loaded " + new Date().toLocaleString();
-      if (inventory.length) await loadTwin(inventory[0].asset_id);
+      if (inventory.length) {
+        el("spatial-site").value = inventory[0].site_id;
+        await loadTwin(inventory[0].asset_id);
+        await loadSpatialScene();
+      }
     } catch (error) {
       apiKey = "";
       el("api-key").value = "";
@@ -564,6 +569,7 @@
     inventorySummary = { total: 0, active: 0, retired: 0 };
     renderAssets([], 0);
     clearTwin();
+    clearSpatialScene();
     el("previous-page").disabled = true;
     el("next-page").disabled = true;
     el("page-info").textContent = "Page 1";
@@ -574,6 +580,7 @@
   });
 
   el("refresh-button").addEventListener("click", refresh);
+  el("spatial-refresh-button").addEventListener("click", loadSpatialScene);
   el("domain-filter").addEventListener("change", () => { inventoryOffset = 0; refresh(); });
   el("status-filter").addEventListener("change", () => { inventoryOffset = 0; refresh(); });
   el("previous-page").addEventListener("click", () => {
