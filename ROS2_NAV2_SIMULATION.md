@@ -162,7 +162,22 @@ The simulation worker can optionally publish the current Nav2 pose as device-aut
 - `BARI_PI_DEVICE_POSE_TOKEN` is an optional asset-scoped credential used only for `POST /v1/device-poses`.
 - `BARI_PI_DEVICE_POSE_QUALITY` is an optional operator-supplied sample-quality annotation from 0 to 1; it defaults to `1.0` and is not calculated localization confidence.
 
-Register the simulation robot as an active canonical asset first. Use `domain=robotics`, the same `site_id` used by the device credential, and an `asset_tag` that will be used as `source_id`. For the reference robot, `bari-tb3-sim-01` is a suitable asset tag. Record the returned `asset_id`.
+Register the simulation robot as an active canonical asset first. Use `domain=robotics`, the same `site_id` used by the device credential, and an `asset_tag` that will be used as `source_id`. For the reference robot, `bari-tb3-sim-01` is a suitable asset tag. Record the returned `asset_id`:
+
+```bash
+curl --fail-with-body -X POST "$BARI_PI_API_BASE_URL/v1/assets" \
+  -H "X-API-Key: $BARI_PI_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "domain": "robotics",
+    "site_id": "site-lab-01",
+    "asset_tag": "bari-tb3-sim-01",
+    "name": "BARI TurtleBot3 simulation",
+    "asset_type": "mobile_robot",
+    "location": {},
+    "metadata": {"simulation_only": true}
+  }'
+```
 
 Issue a separate device credential for that asset using the management API key:
 
