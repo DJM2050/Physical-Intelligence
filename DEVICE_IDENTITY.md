@@ -73,7 +73,7 @@ curl --fail-with-body -X POST "$BARI_PI_URL/v1/device-observations/batch" \
   -d '{"events":[{"event_id":"edge-000001","asset_id":"00000000-0000-0000-0000-000000000000","domain":"facilities","source_id":"DC-01-RACK-01","metric":"temperature","value":23.5,"unit":"Cel","observed_at":"2026-12-24T12:00:00Z","quality":1.0}]}'
 ```
 
-## Rotate without a device identity gap
+## Controlled credential rotation
 
 Administrators can atomically revoke an unrevoked credential and issue a replacement with the same device and asset scope:
 
@@ -103,13 +103,22 @@ Administrators can retrieve issuance and revocation history with `GET /v1/device
 
 This history is application-level evidence, not tamper-proof audit. Database administrators can still alter the database; export and retention to an independently controlled audit system are required for stronger assurance.
 
+## MQTT and OPC UA edge forwarding
+
+Both edge runners accept exactly one API credential mode:
+
+- `BARI_PI_API_KEY`: compatibility mode; forwards to the administrative `POST /v1/observations` route.
+- `BARI_PI_DEVICE_TOKEN`: per-device mode; forwards to `POST /v1/device-observations` with `X-Device-Token`.
+
+For MQTT, include the registered asset UUID as `asset_id` in every telemetry payload. For OPC UA, include it in each node mapping. In both cases, `domain`, `source_id` and `asset_id` must match the device credential's registered active asset. The edge sink rejects missing asset identity in device-token mode. Broker TLS/mTLS, OPC UA certificate trust and server ACLs remain separate controls; an API device token does not authenticate the upstream sensor or broker publisher.
+
 ## Operational controls
 
 - Provision tokens out of band through an approved secret manager or controlled device provisioning process.
 - Never put tokens in source control, issue descriptions, dashboard JSON, query strings, telemetry payloads or logs.
 - Use TLS and network allowlists for every non-loopback connection.
-- Rotate by issuing a replacement, provisioning it securely, verifying ingestion, then revoking the old credential.
-- Monitor 401/403/409 responses and credential expiry; the API currently does not implement automated rotation, per-device rate limiting, certificate binding or a device self-service lifecycle.
+- Rotate by calling the atomic rotation endpoint, securely provisioning the one-time replacement token, validating ingestion, and confirming the old token is rejected. A disconnected gateway may lose ingestion until it receives the replacement.
+- Monitor 401/403/409 responses and credential expiry; API rotation is administrator-triggered, not scheduled, and does not remotely provision gateway secrets. Per-device rate limiting, certificate binding and a device self-service lifecycle remain future work.
 - Protect the management API key separately; it can issue and revoke credentials.
 - Do not interpret successful telemetry authentication as proof of sensor integrity or physical safety.
 
