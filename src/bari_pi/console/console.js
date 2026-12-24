@@ -550,10 +550,74 @@
       const meta = document.createElement("small"); meta.textContent = asset.asset_tag + " · " + asset.placement_status + (asset.declared_frame_id ? " · " + asset.declared_frame_id : "");
       details.append(name, meta);
       const state = document.createElement("span"); state.className = "spatial-placement " + asset.placement_status; state.textContent = asset.placement_status.replace("_", " ");
-      item.append(details, state); list.append(item);
+      const inspect = document.createElement("button");
+      inspect.type = "button";
+      inspect.className = "button-secondary spatial-inspect-button";
+      inspect.textContent = "Inspect pose stream";
+      inspect.addEventListener("click", () => inspectSpatialAsset(asset));
+      item.append(details, state, inspect); list.append(item);
     }
   }
 
+  async function inspectSpatialAsset(asset) {
+    if (!apiKey) return;
+    const inspector = el("spatial-inspector");
+    inspector.replaceChildren(cell("Loading pose quality and recent history for " + asset.asset_tag + "…"));
+    const qualityPath = "/v1/assets/" + encodeURIComponent(asset.asset_id) + "/pose-quality?lookback_hours=24&min_quality=0.5&max_speed_mps=2.0&limit=500";
+    const historyPath = "/v1/assets/" + encodeURIComponent(asset.asset_id) + "/pose-history?limit=20";
+    try {
+      const [quality, history] = await Promise.all([api(qualityPath), api(historyPath)]);
+      inspector.replaceChildren();
+      const heading = document.createElement("h3");
+      heading.textContent = asset.name + " · Pose stream review";
+      inspector.append(heading);
+      const summary = document.createElement("p");
+      summary.className = "muted";
+      summary.textContent = quality.sample_count + " samples in " + quality.lookback_hours + " hours · " +
+        quality.valid_timestamp_count + " valid timestamps · " + quality.frame_transition_count + " frame transitions";
+      inspector.append(summary);
+      const stats = document.createElement("div");
+      stats.className = "spatial-quality-grid";
+      const metric = (label, value) => {
+        const card = document.createElement("div"); card.className = "spatial-quality-card";
+        const strong = document.createElement("strong"); strong.textContent = value;
+        const small = document.createElement("small"); small.textContent = label;
+        card.append(strong, small); stats.append(card);
+      };
+      const number = (value, digits = 2) => value === null || value === undefined ? "—" : Number(value).toFixed(digits);
+      metric("Mean speed (m/s)", number(quality.mean_speed_mps));
+      metric("Maximum speed (m/s)", number(quality.max_speed_mps));
+      metric("Mean sample interval (s)", number(quality.mean_interval_seconds));
+      metric("Maximum angular rate (rad/s)", number(quality.max_angular_rate_rad_s));
+      metric("Mean sample quality", number(quality.mean_quality, 3));
+      metric("Below quality threshold", String(quality.below_quality_threshold_count));
+      inspector.append(stats);
+      const frames = document.createElement("p");
+      frames.className = "muted";
+      frames.textContent = "Frames: " + Object.entries(quality.frame_counts || {}).map(([key, value]) => key + " (" + value + ")").join(" · ");
+      inspector.append(frames);
+      const interpretation = document.createElement("p");
+      interpretation.className = "spatial-quality-note";
+      interpretation.textContent = quality.interpretation;
+      inspector.append(interpretation);
+      const historyTitle = document.createElement("h4"); historyTitle.textContent = "Recent pose samples"; inspector.append(historyTitle);
+      const samples = document.createElement("div"); samples.className = "spatial-history-list";
+      const recent = (history.poses || []).slice().reverse().slice(0, 10);
+      if (!recent.length) samples.append(cell("No pose telemetry has been stored for this asset."));
+      for (const pose of recent) {
+        const row = document.createElement("div"); row.className = "spatial-history-row";
+        const left = document.createElement("span");
+        left.textContent = new Date(pose.observed_at).toLocaleString() + " · " + pose.spatial_pose.frame_id;
+        const p = pose.spatial_pose.position;
+        const right = document.createElement("strong");
+        right.textContent = "XYZ " + Number(p.x).toFixed(2) + ", " + Number(p.y).toFixed(2) + ", " + Number(p.z).toFixed(2) + " m";
+        row.append(left, right); samples.append(row);
+      }
+      inspector.append(samples);
+    } catch (error) {
+      inspector.replaceChildren(cell(error.message || "Unable to load pose stream."));
+    }
+  }
   async function loadSpatialScene() {
     if (!apiKey) return;
     const siteInput = el("spatial-site");
