@@ -252,6 +252,19 @@ class DeviceCredentialCreateIn(BaseModel):
         return value
 
 
+class DeviceCredentialRotateIn(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+
+    expires_at: datetime
+
+    @field_validator("expires_at")
+    @classmethod
+    def expiry_must_be_aware(cls, value: datetime) -> datetime:
+        if value.tzinfo is None or value.utcoffset() is None:
+            raise ValueError("expires_at must include a timezone offset")
+        return value
+
+
 class ObservationIn(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
 
@@ -964,7 +977,7 @@ def create_app(
 
     app = FastAPI(
         title="BARI Physical Intelligence API",
-        version="0.15.0",
+        version="0.16.0",
         description="Governed observation, decision and simulation API. No physical actuation.",
     )
     app.state.engine = engine
@@ -1774,6 +1787,111 @@ def create_app(
             "asset_id": row.asset_id,
             "created_at": row.created_at,
             "expires_at": row.expires_at,
+            "device_token": raw_token,
+            "token_disclosure": "shown_once",
+        }
+
+    @app.post(
+        "/v1/device-credentials/{credential_id}/rotate",
+        dependencies=[Depends(require_api_key)],
+    )
+    def rotate_device_credential(
+        credential_id: str,
+        payload: DeviceCredentialRotateIn,
+        session: Session = Depends(session_dependency),
+    ):
+        """Atomically revoke one active credential and issue its scoped replacement."""
+        try:
+            normalized_id = str(uuid.UUID(credential_id))
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail="credential_id must be a UUID") from exc
+
+        previous = session.get(DeviceCredentialRow, normalized_id)
+        if previous is None:
+            raise HTTPException(status_code=404, detail="device credential not found")
+        if previous.revoked_at is not None:
+            raise HTTPException(status_code=409, detail="revoked device credentials cannot be rotated")
+
+        now = _utc_now()
+        expires_at = payload.expires_at.astimezone(timezone.utc)
+        if expires_at <= now or expires_at > now + timedelta(days=365):
+            raise HTTPException(status_code=422, detail="replacement expiry must be within the next 365 days")
+
+        replacement_id = str(uuid.uuid4())
+        raw_token = secrets.token_urlsafe(32)
+        revoked_at = now.isoformat()
+
+        # Conditional UPDATE makes rotation single-winner under concurrent requests.
+        result = session.execute(
+            update(DeviceCredentialRow)
+            .where(
+                DeviceCredentialRow.credential_id == normalized_id,
+                DeviceCredentialRow.revoked_at.is_(None),
+            )
+            .values(revoked_at=revoked_at)
+        )
+        if result.rowcount != 1:
+            session.rollback()
+            raise HTTPException(status_code=409, detail="device credential was already revoked or rotated")
+
+        replacement = DeviceCredentialRow(
+            credential_id=replacement_id,
+            device_id=previous.device_id,
+            site_id=previous.site_id,
+            domain=previous.domain,
+            source_id=previous.source_id,
+            asset_id=previous.asset_id,
+            token_sha256=hashlib.sha256(raw_token.encode("utf-8")).hexdigest(),
+            created_at=revoked_at,
+            expires_at=expires_at.isoformat(),
+            revoked_at=None,
+            last_used_at=None,
+        )
+        session.add(replacement)
+        session.add_all([
+            DeviceCredentialEventRow(
+                event_id=str(uuid.uuid4()),
+                credential_id=normalized_id,
+                event_type="revoked",
+                occurred_at=revoked_at,
+                details_json=json.dumps({
+                    "device_id": previous.device_id,
+                    "reason": "rotated",
+                    "replacement_credential_id": replacement_id,
+                }, sort_keys=True),
+            ),
+            DeviceCredentialEventRow(
+                event_id=str(uuid.uuid4()),
+                credential_id=replacement_id,
+                event_type="issued",
+                occurred_at=revoked_at,
+                details_json=json.dumps({
+                    "device_id": replacement.device_id,
+                    "site_id": replacement.site_id,
+                    "domain": replacement.domain,
+                    "source_id": replacement.source_id,
+                    "asset_id": replacement.asset_id,
+                    "expires_at": replacement.expires_at,
+                    "rotation_of": normalized_id,
+                }, sort_keys=True),
+            ),
+        ])
+        try:
+            session.commit()
+        except IntegrityError as exc:
+            session.rollback()
+            raise HTTPException(status_code=409, detail="credential rotation conflicted; retry after checking credential state") from exc
+
+        return {
+            "previous_credential_id": normalized_id,
+            "credential_id": replacement.credential_id,
+            "device_id": replacement.device_id,
+            "site_id": replacement.site_id,
+            "domain": replacement.domain,
+            "source_id": replacement.source_id,
+            "asset_id": replacement.asset_id,
+            "created_at": replacement.created_at,
+            "expires_at": replacement.expires_at,
             "device_token": raw_token,
             "token_disclosure": "shown_once",
         }
