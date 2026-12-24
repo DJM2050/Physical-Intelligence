@@ -14,6 +14,8 @@ A coherent reference for product intent, solution architecture, implementation d
 
 ![BARI Physical Intelligence platform architecture](assets/physical-intelligence-platform.svg)
 
+The local operator console carries the same visual language into a lightweight animated reference flow. Motion is explanatory only, has a static fallback and respects the system reduced-motion preference; see the [visual design system](DESIGN_SYSTEM.md).
+
 ## Diagram conventions
 
 - **Solid boundary:** implemented component or interface in this repository.
