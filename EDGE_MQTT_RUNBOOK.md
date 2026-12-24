@@ -30,7 +30,7 @@ sudo install -m 0640 -o root -g bari-pi-edge \
 
 Replace all example values using the approved secret process. Protect the CA/client certificate and key files, and ensure the service account can read only the necessary trust material and can write only its state directory.
 
-Install the unit and start it only after the broker endpoint, ACLs, CA, API key and egress policy have been approved:
+Install the unit and start it only after the broker endpoint, ACLs, CA, API credential mode and egress policy have been approved:
 
 ```bash
 sudo install -m 0644 deploy/systemd/bari-pi-edge-mqtt.service \
@@ -60,7 +60,8 @@ Set the following values in a protected service environment or secret manager. T
 | `BARI_PI_MQTT_QOS` | No | Subscription QoS 1 or 2; default 1 |
 | `BARI_PI_MQTT_KEEPALIVE` | No | Keepalive seconds, 10–3600; default 60 |
 | `BARI_PI_API_BASE_URL` | Yes | BARI PI API origin; HTTPS except local loopback development |
-| `BARI_PI_API_KEY` | Yes | BARI API key from secret manager |
+| `BARI_PI_API_KEY` | One of two | Shared administrative API key (legacy/broad scope); use only when authorized for the gateway's asset set |
+| `BARI_PI_DEVICE_TOKEN` | One of two | One-time asset-scoped device token; preferred for a single-asset gateway. Configure exactly one of this variable or `BARI_PI_API_KEY`. |
 | `BARI_PI_EDGE_OUTBOX_PATH` | Yes | Persistent writable SQLite file path |
 | `BARI_PI_EDGE_OUTBOX_MAX_EVENTS` | No | Total queue row cap; default 100,000 |
 | `BARI_PI_EDGE_FLUSH_INTERVAL_SECONDS` | No | Background flush interval, 0.5–3600 seconds; default 5 |
@@ -75,6 +76,12 @@ bari-pi-edge-mqtt
 ```
 
 The process starts one Paho network loop and a separate supervised outbox flusher. Paho resubscribes in `on_connect` after reconnect. Press Ctrl+C or send SIGTERM for a graceful stop. The runner bounds each HTTPS request to at most 10 seconds, limits each flusher pass to ten records and waits for the in-flight flush before closing SQLite. The systemd unit allows 120 seconds for shutdown. The runner logs counts and error types only; it does not log raw message payloads, passwords, API keys or private keys.
+
+## Per-device API identity
+
+The HTTPS sink supports two mutually exclusive authentication modes. The administrative `BARI_PI_API_KEY` mode forwards to `POST /v1/observations`. The least-privilege `BARI_PI_DEVICE_TOKEN` mode forwards to `POST /v1/device-observations` with `X-Device-Token`; it does not send the management API key.
+
+For device-token mode, each MQTT payload must include the canonical `asset_id` registered to the credential. The payload `domain` and `source_id` must match that credential's asset. Missing asset IDs fail closed at the edge sink instead of being sent to an administrative endpoint. Provision one credential per canonical asset/gateway scope, store the token in the host secret manager, and configure exactly one auth variable. The token is a bearer secret; MQTT broker TLS/mTLS and topic ACLs remain separately required.
 
 ## Delivery semantics
 
@@ -93,7 +100,7 @@ The process starts one Paho network loop and a separate supervised outbox flushe
 - Configure broker-side persistent-session expiry, queue limits, message-size limits, rate limits, retained-message policy and audit logs. Those are broker responsibilities.
 - Set QoS 1/2 on publishers, not only the subscriber. A subscription QoS cannot upgrade a QoS 0 publish into a broker-confirmed delivery.
 - Protect the SQLite directory and WAL/SHM files, apply host encryption where required, and monitor database/WAL byte size in addition to the row cap. The package does not impose a disk-byte quota or retention expiry.
-- Restrict outbound traffic to the approved broker and BARI API endpoints. Protect API credentials and client private keys through the host secret manager.
+- Restrict outbound traffic to the approved broker and BARI API endpoints. Protect API keys or device tokens and client private keys through the host secret manager.
 - Run under a dedicated non-root service account. Define restart policy, log rotation, disk monitoring and a documented dead-letter operator process.
 
 ## Verification
