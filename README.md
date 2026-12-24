@@ -96,7 +96,7 @@ bari-pi
 | `GET /v1/assets/{asset_id}/observations` | Retrieve bounded, metric-filterable observation history for an asset, including retired assets |
 | `GET /v1/assets/{asset_id}/digital-twin` | Consolidated asset snapshot: metric statistics, rules-based risk, source-time freshness and linked inspection summary; read-only and bounded |
 | `GET /v1/sites/{site_id}/spatial-scene` | Bounded site inventory using the latest persisted device pose when available, otherwise the registration pose; frame-aware and read-only |
-| `POST /v1/device-poses` | Append device-authenticated, canonical asset pose telemetry with source timestamp, coordinate frame and normalized quaternion |
+| `POST /v1/device-poses` | Append device-authenticated, canonical asset pose telemetry with source timestamp, coordinate frame, normalized quaternion and credential-version attribution |
 | `GET /v1/assets/{asset_id}/pose-history` | Read bounded chronological pose history with optional frame and time-window filters; no frame transforms |
 | `GET /v1/assets/{asset_id}/pose-quality` | Summarize bounded sampling intervals, same-frame movement speed, quaternion angular rate, quality coverage and frame transitions; descriptive only |
 | `GET /v1/assets/{asset_id}/anomalies` | Robust per-metric median/MAD or IQR deviation screening against a prior historical baseline; bounded, read-only and fail-closed when baseline is insufficient |
