@@ -370,12 +370,18 @@ class DevicePoseIn(BaseModel):
             raise ValueError("spatial_pose is required")
         return parsed.as_dict()
 
-    @field_validator("quality")
+    @field_validator("quality", mode="before")
     @classmethod
-    def quality_must_be_finite(cls, value: float) -> float:
-        if not math.isfinite(value):
-            raise ValueError("quality must be finite")
-        return value
+    def quality_must_be_finite(cls, value: Any) -> float:
+        if isinstance(value, bool):
+            raise ValueError("quality must be numeric, not boolean")
+        try:
+            numeric = float(value)
+        except (TypeError, ValueError) as exc:
+            raise ValueError("quality must be numeric") from exc
+        if not math.isfinite(numeric) or not 0.0 <= numeric <= 1.0:
+            raise ValueError("quality must be finite and between 0 and 1")
+        return numeric
 
 class ObservationIn(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
