@@ -110,7 +110,7 @@ Both edge runners accept exactly one API credential mode:
 - `BARI_PI_API_KEY`: compatibility mode; forwards to the administrative `POST /v1/observations` route.
 - `BARI_PI_DEVICE_TOKEN`: per-device mode; forwards to `POST /v1/device-observations` with `X-Device-Token`.
 
-For MQTT, include the registered asset UUID as `asset_id` in every telemetry payload and configure `BARI_PI_MQTT_TOPIC_FILTER` to the exact `domain/source_id` topic; wildcard filters are rejected in device-token mode. For OPC UA, include the UUID in each node mapping. In both cases, `domain`, `source_id` and `asset_id` must match the device credential's registered active asset. The edge sink rejects missing asset identity in device-token mode. Broker TLS/mTLS, OPC UA certificate trust and server ACLs remain separate controls; an API device token does not authenticate the upstream sensor or broker publisher.
+For MQTT, include the registered asset UUID as `asset_id` in every telemetry payload and configure `BARI_PI_MQTT_TOPIC_FILTER` to the exact `domain/source_id` topic; wildcard filters are rejected in device-token mode, and the parser rejects payloads missing `asset_id` before outbox persistence. For OPC UA, include the UUID in each node mapping; startup fails unless every mapping shares the same asset UUID, domain and source ID. In both cases, `domain`, `source_id` and `asset_id` must match the device credential's registered active asset. The edge sink rejects missing asset identity in device-token mode. Broker TLS/mTLS, OPC UA certificate trust and server ACLs remain separate controls; an API device token does not authenticate the upstream sensor or broker publisher.
 
 ## Operational controls
 
