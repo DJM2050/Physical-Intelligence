@@ -1,19 +1,49 @@
 # Physical Intelligence Platform
 
-**An independent engineering platform by BARI Technologies** · Physical AI, autonomous systems and intelligent infrastructure
+<p align="center">
+  <strong>PHYSICAL AI · AUTONOMOUS SYSTEMS · INTELLIGENT INFRASTRUCTURE</strong><br>
+  <sub>An independent engineering platform by BARI Technologies</sub>
+</p>
 
-**Canonical project repository:** this repository is the standalone home for BARI Physical Intelligence. The original portfolio location is retained as a migration reference; see [MIGRATION.md](MIGRATION.md) for provenance and repository layout.
+<p align="center">
+  <img alt="Python 3.11+" src="https://img.shields.io/badge/Python-3.11%2B-3776AB?style=flat-square&logo=python&logoColor=white">
+  <img alt="API 0.23.0" src="https://img.shields.io/badge/API-0.23.0-0D9488?style=flat-square">
+  <img alt="Simulation first" src="https://img.shields.io/badge/Approach-simulation--first-6D65C8?style=flat-square">
+  <img alt="Read-only operations console" src="https://img.shields.io/badge/Console-read--only-2563EB?style=flat-square">
+</p>
 
-BARI PI is a hybrid, simulation-first reference platform connecting robotics and autonomous systems, telecom infrastructure, and data-center/industrial facilities through shared perception contracts, event intelligence, digital-twin state, governed decisions and audit evidence.
+<p align="center">
+  <img src="docs/assets/physical-intelligence-platform.svg" alt="BARI Physical Intelligence architecture: edge and perception, intelligence core, digital twin, and governed operations" width="100%">
+</p>
 
-This repository is the standalone home for the Physical Intelligence platform. BARI Technologies is the originating engineering organization; this repository is maintained independently from the broader BARI AI/ML portfolio so that its architecture, releases, CI and technical roadmap remain focused.
+<p align="center">
+  <a href="docs/SOLUTION_OVERVIEW.md">Solution overview</a> ·
+  <a href="docs/HLD.md">HLD</a> ·
+  <a href="docs/LLD.md">LLD</a> ·
+  <a href="docs/WORKFLOWS.md">Workflows</a> ·
+  <a href="ACCEPTANCE_MATRIX.md">Acceptance matrix</a>
+</p>
+
+**Canonical repository:** this standalone project is the engineering home for BARI Physical Intelligence. The broader BARI portfolio retains its original migration reference; see [MIGRATION.md](MIGRATION.md).
+
+BARI PI connects robotics and autonomous systems, telecom infrastructure, and data-center/industrial facilities through shared perception contracts, event intelligence, canonical asset identity, digital-twin state, governed workflows and operational evidence.
+
+> **Platform promise:** turn physical-world signals into trusted asset context, explainable operational insight and reviewable workflows — without confusing simulation, prediction or telemetry with permission to control physical systems.
+
+## Platform at a glance
+
+| Sense | Understand | Coordinate | Prove |
+|---|---|---|---|
+| MQTT · OPC UA · ONNX · Nav2 | Asset twin · rules · anomalies · vision findings | Human review · simulation workflows | History · replay · audit · metrics |
+
+**Current delivery model:** simulation-first reference implementation with optional edge adapters. Live site integration, ROS/Gazebo runtime acceptance, calibrated models and production safety authorization remain separate gates.
 
 ## Implementation status
 
 | Capability | Status |
 |---|---|
 | Shared typed observation contracts and synthetic telemetry | Implemented |
-| FastAPI service and API-key protection | Implemented |
+| FastAPI service with API-key-protected management routes and asset-scoped device-token ingestion | Implemented |
 | SQLAlchemy persistence: SQLite local / PostgreSQL option | Implemented |
 | Alembic versioned migrations: observations, inspections, robot, ROS 2 missions, Nav2 telemetry, asset registry, device credentials and credential lifecycle audit | Implemented |
 | Cross-domain digital-twin telemetry projection | Implemented (rules-based sample thresholds) |
@@ -21,7 +51,7 @@ This repository is the standalone home for the Physical Intelligence platform. B
 | A* grid-world robot navigation with obstacle and battery checks | Implemented (simulation only) |
 | Persistent simulated robot mission history | Implemented |
 | Scoped device identity and machine telemetry authentication | Implemented (one-time token issuance, hashed-at-rest credentials, expiry/revocation/rotation, append-only lifecycle history, exact asset/domain/site/source scope, scalar and pose telemetry; no certificate binding or site RBAC) |
-| Canonical asset registry with site-scoped tags and parent-child hierarchy | Implemented (soft retirement, append-only lifecycle history and asset-scoped telemetry; no site-level RBAC or device identity) |
+| Canonical asset registry with site-scoped tags and parent-child hierarchy | Implemented (soft retirement, append-only lifecycle history and asset-scoped scalar/pose telemetry; site-level RBAC remains outstanding) |
 | Asset-level digital-twin health snapshot | Implemented (bounded telemetry statistics, canonical asset identity, rules-based risk, source-time freshness and linked inspection summary) |
 | Site spatial scene and 3D pose contract | Implemented (validated site-frame XYZ/quaternion poses, frame-aware placement classification, bounded read-only API and local isometric canvas viewer; no inferred transforms or mesh renderer) |
 | Local asset intelligence console | Implemented (read-only, paginated inventory, asset health/anomalies, children/history/recent telemetry, frame-aware isometric spatial scene viewer with pose source/timestamp/quality, per-asset pose quality/history inspector, CSP and in-memory API key handling) |
@@ -240,6 +270,20 @@ See [MQTT_EDGE_CONTRACT.md](MQTT_EDGE_CONTRACT.md) for the topic schema, [EDGE_M
 ## ROS 2 / Nav2 workspace
 
 The standalone repository includes the `ros2_ws/` package and its simulation operations scripts under `scripts/`. Build the workspace with `bash scripts/build_ros2_nav2_workspace.sh`, run the read-only preflight with `bash scripts/preflight_bari_pi_nav2_simulation.sh`, and use `bash scripts/launch_bari_nav2_simulation.sh` only in an isolated ROS 2 simulation environment. These scripts require explicit simulation configuration and a dedicated ROS domain; they are not hardware safety interlocks. See [ROS2_NAV2_SIMULATION.md](ROS2_NAV2_SIMULATION.md).
+
+## Engineering design library
+
+The design pack is organized by audience and level of detail:
+
+| Document | Focus |
+|---|---|
+| [Solution overview](docs/SOLUTION_OVERVIEW.md) | Product proposition, domain solutions, value chain and adoption path |
+| [High-level design (HLD)](docs/HLD.md) | Logical architecture, deployment topology, trust zones, data architecture and decisions |
+| [Low-level design (LLD)](docs/LLD.md) | Source map, API contracts, identity, pose pipeline, state lifecycle and failure handling |
+| [Workflow catalogue](docs/WORKFLOWS.md) | Edge ingestion, OPC UA, vision, Nav2, credential rotation, operator review and CI/deployment |
+| [Visual design system](docs/DESIGN_SYSTEM.md) | Brand tokens, diagrams, motion, accessibility and console component grammar |
+
+See the [design library index](docs/README.md) for navigation and diagram conventions.
 
 ## Documentation
 
