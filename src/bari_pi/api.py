@@ -1099,6 +1099,39 @@ def _observation_payload_matches(row: ObservationRow, payload: ObservationIn) ->
         return False
 
 
+def _device_pose_payload_matches(
+    row: AssetPoseSampleRow,
+    credential: DeviceCredentialRow,
+    payload: DevicePoseIn,
+) -> bool:
+    pose = payload.spatial_pose
+    position = pose["position"]
+    orientation = pose["orientation"]
+    try:
+        stored_time = datetime.fromisoformat(row.observed_at)
+        incoming_time = payload.observed_at
+        if stored_time.tzinfo is None or stored_time.utcoffset() is None:
+            return False
+        return bool(
+            row.asset_id == credential.asset_id
+            and row.device_id == credential.device_id
+            and row.site_id == credential.site_id
+            and row.domain == credential.domain
+            and row.source_id == credential.source_id
+            and row.frame_id == pose["frame_id"]
+            and math.isclose(row.position_x, position["x"], rel_tol=1e-12, abs_tol=1e-12)
+            and math.isclose(row.position_y, position["y"], rel_tol=1e-12, abs_tol=1e-12)
+            and math.isclose(row.position_z, position["z"], rel_tol=1e-12, abs_tol=1e-12)
+            and math.isclose(row.orientation_x, orientation["x"], rel_tol=1e-12, abs_tol=1e-12)
+            and math.isclose(row.orientation_y, orientation["y"], rel_tol=1e-12, abs_tol=1e-12)
+            and math.isclose(row.orientation_z, orientation["z"], rel_tol=1e-12, abs_tol=1e-12)
+            and math.isclose(row.orientation_w, orientation["w"], rel_tol=1e-12, abs_tol=1e-12)
+            and stored_time.astimezone(timezone.utc) == incoming_time.astimezone(timezone.utc)
+            and math.isclose(row.quality, payload.quality, rel_tol=1e-12, abs_tol=1e-12)
+        )
+    except (AttributeError, TypeError, ValueError, OverflowError):
+        return False
+
 def create_app(
     database_url: str | None = None,
     api_key: str | None = None,
@@ -2441,6 +2474,69 @@ def create_app(
             observations=ordered,
         )
 
+    @app.post(
+        "/v1/device-poses",
+        response_model=AssetPoseSampleOut,
+        status_code=status.HTTP_201_CREATED,
+    )
+    def ingest_device_pose(
+        payload: DevicePoseIn,
+        response: Response,
+        credential: DeviceCredentialRow = Depends(require_device_credential),
+        session: Session = Depends(session_dependency),
+    ):
+        """Persist a device-authenticated spatial pose for its bound asset."""
+        asset = _resolve_active_asset(
+            session, credential.asset_id,
+            domain=Domain(credential.domain), source_id=credential.source_id,
+        )
+        if asset is None or asset.site_id != credential.site_id:
+            raise HTTPException(status_code=409, detail="device credential asset scope is no longer valid")
+        existing = session.get(AssetPoseSampleRow, payload.event_id)
+        if existing is not None:
+            if _device_pose_payload_matches(existing, credential, payload):
+                credential.last_used_at = _utc_now().isoformat()
+                session.commit()
+                response.status_code = status.HTTP_200_OK
+                return _asset_pose_out(existing)
+            raise HTTPException(status_code=409, detail="pose event_id already exists with different content")
+
+        pose = payload.spatial_pose
+        position = pose["position"]
+        orientation = pose["orientation"]
+        now = _utc_now().isoformat()
+        row = AssetPoseSampleRow(
+            event_id=payload.event_id,
+            asset_id=credential.asset_id,
+            device_id=credential.device_id,
+            site_id=credential.site_id,
+            domain=credential.domain,
+            source_id=credential.source_id,
+            frame_id=pose["frame_id"],
+            position_x=position["x"],
+            position_y=position["y"],
+            position_z=position["z"],
+            orientation_x=orientation["x"],
+            orientation_y=orientation["y"],
+            orientation_z=orientation["z"],
+            orientation_w=orientation["w"],
+            observed_at=payload.observed_at.astimezone(timezone.utc).isoformat(),
+            received_at=now,
+            quality=payload.quality,
+        )
+        credential.last_used_at = now
+        session.add(row)
+        try:
+            session.commit()
+            session.refresh(row)
+        except IntegrityError as exc:
+            session.rollback()
+            existing = session.get(AssetPoseSampleRow, payload.event_id)
+            if existing is not None and _device_pose_payload_matches(existing, credential, payload):
+                response.status_code = status.HTTP_200_OK
+                return _asset_pose_out(existing)
+            raise HTTPException(status_code=409, detail="pose event_id already exists with different content") from exc
+        return _asset_pose_out(row)
     @app.post(
         "/v1/observations",
         response_model=ObservationOut,
