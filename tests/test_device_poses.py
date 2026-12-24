@@ -188,6 +188,7 @@ class DevicePoseApiTests(unittest.TestCase):
         self.assertEqual(scene.status_code, 200, scene.text)
         asset = scene.json()["assets"][0]
         self.assertEqual(asset["pose_source"], "telemetry")
+        self.assertEqual(asset["pose_quality"], 1.0)
         self.assertEqual(asset["spatial_pose"]["position"]["x"], 15.0)
         self.assertIsNotNone(asset["pose_observed_at"])
 
