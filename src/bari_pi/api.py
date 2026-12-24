@@ -28,7 +28,7 @@ from sqlalchemy.orm import Session
 from .analytics import aggregate_observation_timeseries, detect_observation_anomalies
 from .anomaly import TelemetryPoint, analyze_robust_anomalies
 from .core import ActionClass, Approval, Domain, Observation, PolicyEngine
-from .db import AssetChangeRow, AssetRow, AuditRow, DeviceCredentialEventRow, DeviceCredentialRow, ExecutionRow, InspectionRunRow, Nav2MissionTelemetryRow, ObservationRow, RobotMissionRow, Ros2MissionRow, build_database
+from .db import AssetChangeRow, AssetPoseSampleRow, AssetRow, AuditRow, DeviceCredentialEventRow, DeviceCredentialRow, ExecutionRow, InspectionRunRow, Nav2MissionTelemetryRow, ObservationRow, RobotMissionRow, Ros2MissionRow, build_database
 from .digital_twin import DigitalTwinProjector
 from .scenarios import build_scenario
 from .robotics_sim import GridPoint, MissionStatus, plan_navigation
@@ -166,6 +166,28 @@ class SpatialPoseOut(BaseModel):
 class SpatialGeometryOut(BaseModel):
     primitive: Literal["box", "cylinder", "sphere"]
     dimensions: dict[str, float]
+
+class AssetPoseSampleOut(BaseModel):
+    event_id: str
+    asset_id: str
+    device_id: str
+    site_id: str
+    domain: str
+    source_id: str
+    observed_at: datetime
+    received_at: datetime
+    quality: float
+    spatial_pose: SpatialPoseOut
+
+
+class AssetPoseListOut(BaseModel):
+    generated_at: datetime
+    asset_id: str
+    frame_id: str | None
+    total: int
+    limit: int
+    offset: int
+    poses: list[AssetPoseSampleOut]
 
 class SpatialSceneAssetOut(BaseModel):
     asset_id: str
@@ -322,6 +344,36 @@ class DeviceCredentialRotateIn(BaseModel):
             raise ValueError("expires_at must include a timezone offset")
         return value
 
+
+class DevicePoseIn(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+
+    event_id: str = Field(min_length=1, max_length=128)
+    observed_at: datetime
+    spatial_pose: dict[str, Any]
+    quality: float = Field(default=1.0, ge=0.0, le=1.0)
+
+    @field_validator("observed_at")
+    @classmethod
+    def timestamp_must_be_aware(cls, value: datetime) -> datetime:
+        if value.tzinfo is None or value.utcoffset() is None:
+            raise ValueError("observed_at must include a timezone offset")
+        return value
+
+    @field_validator("spatial_pose")
+    @classmethod
+    def pose_must_be_valid(cls, value: dict[str, Any]) -> dict[str, Any]:
+        parsed = parse_spatial_pose({"spatial_pose": value})
+        if parsed is None:
+            raise ValueError("spatial_pose is required")
+        return parsed.as_dict()
+
+    @field_validator("quality")
+    @classmethod
+    def quality_must_be_finite(cls, value: float) -> float:
+        if not math.isfinite(value):
+            raise ValueError("quality must be finite")
+        return value
 
 class ObservationIn(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
@@ -1035,7 +1087,7 @@ def create_app(
 
     app = FastAPI(
         title="BARI Physical Intelligence API",
-        version="0.17.0",
+        version="0.18.0",
         description="Governed observation, decision and simulation API. No physical actuation.",
     )
     app.state.engine = engine
