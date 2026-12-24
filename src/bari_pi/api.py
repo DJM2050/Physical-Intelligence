@@ -1033,6 +1033,29 @@ def _asset_out(row: AssetRow) -> AssetOut:
     )
 
 
+def _asset_pose_out(row: AssetPoseSampleRow) -> AssetPoseSampleOut:
+    return AssetPoseSampleOut(
+        event_id=row.event_id,
+        asset_id=row.asset_id,
+        device_id=row.device_id,
+        site_id=row.site_id,
+        domain=row.domain,
+        source_id=row.source_id,
+        observed_at=datetime.fromisoformat(row.observed_at),
+        received_at=datetime.fromisoformat(row.received_at),
+        quality=row.quality,
+        spatial_pose=SpatialPoseOut(
+            frame_id=row.frame_id,
+            position=SpatialPositionOut(
+                x=row.position_x, y=row.position_y, z=row.position_z,
+            ),
+            orientation=SpatialOrientationOut(
+                x=row.orientation_x, y=row.orientation_y,
+                z=row.orientation_z, w=row.orientation_w,
+            ),
+        ),
+    )
+
 def _resolve_active_asset(
     session: Session,
     asset_id: str | None,
