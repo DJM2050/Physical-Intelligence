@@ -1336,13 +1336,16 @@ class PhysicalIntelligenceApiTests(unittest.TestCase):
             "bari_pi_nav2_position_tracking_error_max_abs_meters",
             "bari_pi_nav2_heading_tracking_error_mean_abs_radians",
             "bari_pi_nav2_heading_tracking_error_max_abs_radians",
+            "bari_pi_asset_pose_samples_total",
+            "bari_pi_assets_with_pose_total",
+            "bari_pi_asset_pose_quality_mean",
         }
         self.assertTrue(expected.issubset(expressions))
         serialized = json.dumps(dashboard)
         self.assertNotIn("robot_id", serialized)
         self.assertNotIn("worker_id", serialized)
         self.assertNotIn("mission_id", serialized)
-        self.assertEqual(len(dashboard["panels"]), 12)
+        self.assertEqual(len(dashboard["panels"]), 15)
         self.assertEqual(dashboard["version"], 3)
 
 
