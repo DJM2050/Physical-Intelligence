@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "simulation_only": true,
+  "frame_id": "map",
+  "scenario_sets": {
+    "smoke": [
+      "inspection_waypoint_east",
+      "inspection_waypoint_north",
+      "return_to_staging"
+    ]
+  },
+  "scenarios": {
+    "inspection_waypoint_east": {
+      "description": "Navigate to an eastern inspection waypoint in the Nav2 TurtleBot simulation.",
+      "target_x": 0.5,
+      "target_y": 0.0,
+      "target_yaw": 0.0
+    },
+    "inspection_waypoint_north": {
+      "description": "Navigate to a northern inspection waypoint and face north.",
+      "target_x": 0.0,
+      "target_y": 1.0,
+      "target_yaw": 1.57079632679
+    },
+    "return_to_staging": {
+      "description": "Return the simulated robot to the staging waypoint.",
+      "target_x": -0.5,
+      "target_y": 0.0,
+      "target_yaw": 3.14159265359
+    }
+  }
+}

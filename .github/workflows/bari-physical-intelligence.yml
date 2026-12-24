@@ -1,0 +1,105 @@
+name: BARI Physical Intelligence CI
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+          cache-dependency-path: pyproject.toml
+      - name: Install API and test dependencies
+        run: python -m pip install -e ".[api,dev,edge-opcua]"
+      - name: Compile
+        run: python -m compileall -q src tests
+      - name: Validate operator console JavaScript syntax
+        run: node --check src/bari_pi/console/console.js
+      - name: Smoke-test offline vision evaluation CLI
+        run: |
+          bari-pi-eval-vision --input examples/vision-evaluation/telecom-mini.json --iou-threshold 0.50 --minimum-confidence 0.40 --gate-config examples/vision-evaluation/telecom-mini.gate.json --output /tmp/bari-pi-vision-report.json
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          report = json.loads(Path("/tmp/bari-pi-vision-report.json").read_text(encoding="utf-8"))
+          assert report["dataset_id"] == "synthetic-telecom-inspection-v1"
+          assert report["true_positives"] == 3
+          assert report["false_positives"] == 1
+          assert report["false_negatives"] == 0
+          assert report["filtered_prediction_count"] == 1
+          assert report["evaluation_gate"]["gate_passed"] is True
+          print("Vision evaluation and release-quality gate smoke test passed")
+          PY
+          printf '%s\n' '{"schema_version":1,"minimum_micro_precision":0.99}' > /tmp/bari-pi-failing-gate.json
+          set +e
+          bari-pi-eval-vision --input examples/vision-evaluation/telecom-mini.json --minimum-confidence 0.40 --gate-config /tmp/bari-pi-failing-gate.json --output /tmp/bari-pi-failed-gate-report.json
+          gate_status=$?
+          set -e
+          test "$gate_status" -eq 3
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          report = json.loads(Path("/tmp/bari-pi-failed-gate-report.json").read_text(encoding="utf-8"))
+          assert report["evaluation_gate"]["gate_passed"] is False
+          assert report["evaluation_gate"]["failure_count"] == 1
+          print("Fail-closed gate writes report and returns exit code 3")
+          PY
+      - name: Verify operator console assets are packaged in the wheel
+        run: |
+          python -m pip wheel --no-deps --no-build-isolation . --wheel-dir /tmp/bari-pi-wheel
+          python - <<'PY'
+          import glob
+          import zipfile
+
+          wheels = glob.glob("/tmp/bari-pi-wheel/*.whl")
+          assert len(wheels) == 1, wheels
+          with zipfile.ZipFile(wheels[0]) as wheel:
+              names = set(wheel.namelist())
+          required = {
+              "bari_pi/console/index.html",
+              "bari_pi/console/console.js",
+              "bari_pi/console/console.css",
+          }
+          missing = required - names
+          assert not missing, f"Missing console package assets: {sorted(missing)}"
+          print("BARI PI console assets packaged:", ", ".join(sorted(required)))
+          PY
+      - name: Validate versioned SQLite migration
+        env:
+          BARI_PI_DATABASE_URL: sqlite:///./migration-check.db
+        run: |
+          alembic upgrade head
+          python -c "from sqlalchemy import create_engine, inspect; names=set(inspect(create_engine('sqlite:///./migration-check.db')).get_table_names()); required={'assets','asset_change_events','device_credentials','device_credential_events','observations','decision_audit','simulated_executions','robot_missions','inspection_runs','ros2_simulated_missions','nav2_mission_telemetry','alembic_version'}; assert required <= names, names"
+          rm -f migration-check.db
+      - name: Validate Docker Compose configuration
+        run: |
+          cp .env.example .env
+          docker compose config --quiet
+          rm -f .env
+      - name: Build API container image
+        run: docker build --tag bari-pi-ci:validation .
+      - name: Unit and API integration tests
+        run: python -m unittest discover -s tests -v
+      - name: Run simulation
+        run: bari-pi
+      - name: Validate ROS 2 bridge source and package manifest
+        run: |
+          python -m compileall -q ros2_ws/src/bari_pi_nav2_bridge
+          python -c "import xml.etree.ElementTree as ET; ET.parse('ros2_ws/src/bari_pi_nav2_bridge/package.xml')"
+      - name: Test ROS 2 mission protocol without ROS runtime
+        env:
+          PYTHONPATH: ros2_ws/src/bari_pi_nav2_bridge
+        run: python -m unittest discover -s ros2_ws/src/bari_pi_nav2_bridge/test -p "test_*.py" -v
+      - name: Check API import
+        run: python -c "from bari_pi.api import create_app; print('BARI PI API import OK')"
