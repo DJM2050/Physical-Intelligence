@@ -99,9 +99,14 @@ async def _serve(stop: asyncio.Event) -> None:
     max_events = _integer("BARI_PI_OPCUA_OUTBOX_MAX_EVENTS", 100_000, 1, 1_000_000)
     batch_size = _integer("BARI_PI_OPCUA_FLUSH_BATCH_SIZE", 10, 1, 10)
     max_attempts = _integer("BARI_PI_OPCUA_FLUSH_MAX_ATTEMPTS", 8, 1, 20)
+    api_key = os.getenv("BARI_PI_API_KEY", "").strip() or None
+    device_token = os.getenv("BARI_PI_DEVICE_TOKEN", "").strip() or None
+    if bool(api_key) == bool(device_token):
+        raise RuntimeError("configure exactly one of BARI_PI_API_KEY or BARI_PI_DEVICE_TOKEN")
     api_sink = HttpObservationSink(
         base_url=_required("BARI_PI_API_BASE_URL"),
-        api_key=_required("BARI_PI_API_KEY"),
+        api_key=api_key,
+        device_token=device_token,
         timeout_seconds=_float("BARI_PI_API_TIMEOUT_SECONDS", 5.0, 1.0, 10.0),
     )
     outbox_path = _required("BARI_PI_OPCUA_OUTBOX_PATH")
