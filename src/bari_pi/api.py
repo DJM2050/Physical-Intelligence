@@ -33,7 +33,7 @@ from .digital_twin import DigitalTwinProjector
 from .scenarios import build_scenario
 from .robotics_sim import GridPoint, MissionStatus, plan_navigation
 from .vision import BoundingBox, Detection, InspectionFrame, evaluate_inspection
-from .spatial import parse_spatial_pose
+from .spatial import parse_spatial_geometry, parse_spatial_pose
 
 
 class AssetCreateIn(BaseModel):
@@ -63,6 +63,7 @@ class AssetCreateIn(BaseModel):
     def location_must_be_bounded_json(cls, value: dict[str, Any]) -> dict[str, Any]:
         _validate_asset_json_object(value, 4096, "location")
         parse_spatial_pose(value)
+        parse_spatial_geometry(value)
         return value
 
     @field_validator("metadata")
@@ -97,6 +98,7 @@ class AssetUpdateIn(BaseModel):
         if value is not None:
             _validate_asset_json_object(value, 4096, "location")
             parse_spatial_pose(value)
+            parse_spatial_geometry(value)
         return value
 
     @field_validator("metadata")
