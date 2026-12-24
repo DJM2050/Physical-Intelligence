@@ -2,6 +2,8 @@
 
 **An independent engineering platform by BARI Technologies** · Physical AI, autonomous systems and intelligent infrastructure
 
+**Canonical project repository:** this repository is the standalone home for BARI Physical Intelligence. The original portfolio location is retained as a migration reference; see [MIGRATION.md](MIGRATION.md) for provenance and repository layout.
+
 BARI PI is a hybrid, simulation-first reference platform connecting robotics and autonomous systems, telecom infrastructure, and data-center/industrial facilities through shared perception contracts, event intelligence, digital-twin state, governed decisions and audit evidence.
 
 This repository is the standalone home for the Physical Intelligence platform. BARI Technologies is the originating engineering organization; this repository is maintained independently from the broader BARI AI/ML portfolio so that its architecture, releases, CI and technical roadmap remain focused.
