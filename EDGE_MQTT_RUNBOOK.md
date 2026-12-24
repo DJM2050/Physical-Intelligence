@@ -52,6 +52,7 @@ Set the following values in a protected service environment or secret manager. T
 | `BARI_PI_MQTT_HOST` | Yes | Broker DNS name or IP; hostname only, not a URL |
 | `BARI_PI_MQTT_PORT` | No | TLS listener port; default 8883 |
 | `BARI_PI_MQTT_CLIENT_ID` | Yes | Unique stable client ID for the persistent broker session |
+| `BARI_PI_MQTT_TOPIC_FILTER` | No | BARI observation topic filter; default `bari/v1/observations/+/+`; device-token mode requires one exact domain/source topic |
 | `BARI_PI_MQTT_CA_CERTS` | Yes | CA file used to validate the broker certificate |
 | `BARI_PI_MQTT_CLIENT_CERT` | mTLS only | Client certificate path; must be paired with key |
 | `BARI_PI_MQTT_CLIENT_KEY` | mTLS only | Client private-key path; must be paired with certificate |
@@ -85,7 +86,7 @@ For device-token mode, each MQTT payload must include the canonical `asset_id` r
 
 ## Delivery semantics
 
-- The exact subscription is `bari/v1/observations/+/+` and messages are validated by the BARI schema/topic contract.
+- The default subscription is `bari/v1/observations/+/+`; `BARI_PI_MQTT_TOPIC_FILTER` can narrow it to a domain/source topic. Device-token mode rejects wildcard subscriptions and requires one exact topic matching the credential's asset domain/source.
 - On QoS 1 or 2, `manual_ack=True` is used. The callback validates the observation, commits it to SQLite, then sends the broker acknowledgement.
 - If parsing or local persistence fails, the QoS 1/2 message remains unacknowledged. A persistent broker session may redeliver it after reconnection; investigate poison messages and outbox capacity alarms rather than silently acknowledging invalid data.
 - Exact-content redeliveries already in the outbox are idempotently treated as accepted and can be acknowledged. Reusing an event ID with changed content raises a conflict and withholds acknowledgement.
