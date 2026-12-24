@@ -1508,6 +1508,63 @@ def create_app(
         return _asset_out(asset)
 
     @app.get(
+        "/v1/assets/{asset_id}/pose-history",
+        response_model=AssetPoseListOut,
+        dependencies=[Depends(require_api_key)],
+    )
+    def list_asset_pose_history(
+        asset_id: str,
+        frame_id: str | None = Query(default=None, min_length=1, max_length=128),
+        start_at: datetime | None = Query(default=None, alias="start"),
+        end_at: datetime | None = Query(default=None, alias="end"),
+        limit: int = Query(default=100, ge=1, le=500),
+        offset: int = Query(default=0, ge=0, le=100_000),
+        session: Session = Depends(session_dependency),
+    ):
+        """Read a bounded chronological pose history; no frame transforms are applied."""
+        try:
+            normalized_id = str(uuid.UUID(asset_id))
+        except ValueError as exc:
+            raise HTTPException(status_code=404, detail="asset not found") from exc
+        if session.get(AssetRow, normalized_id) is None:
+            raise HTTPException(status_code=404, detail="asset not found")
+        normalized_frame = frame_id.strip() if frame_id is not None else None
+        if frame_id is not None and not normalized_frame:
+            raise HTTPException(status_code=422, detail="frame_id must be non-empty")
+        for name, value in (("start", start_at), ("end", end_at)):
+            if value is not None and (value.tzinfo is None or value.utcoffset() is None):
+                raise HTTPException(status_code=422, detail=f"{name} must include a timezone offset")
+        if start_at is not None and end_at is not None:
+            if end_at.astimezone(timezone.utc) <= start_at.astimezone(timezone.utc):
+                raise HTTPException(status_code=422, detail="end must be later than start")
+
+        predicates = [AssetPoseSampleRow.asset_id == normalized_id]
+        if normalized_frame is not None:
+            predicates.append(AssetPoseSampleRow.frame_id == normalized_frame)
+        if start_at is not None:
+            predicates.append(AssetPoseSampleRow.observed_at >= start_at.astimezone(timezone.utc).isoformat())
+        if end_at is not None:
+            predicates.append(AssetPoseSampleRow.observed_at < end_at.astimezone(timezone.utc).isoformat())
+        total = int(session.scalar(
+            select(func.count(AssetPoseSampleRow.event_id)).where(*predicates)
+        ) or 0)
+        rows = list(session.scalars(
+            select(AssetPoseSampleRow)
+            .where(*predicates)
+            .order_by(AssetPoseSampleRow.observed_at, AssetPoseSampleRow.event_id)
+            .offset(offset)
+            .limit(limit)
+        ))
+        return AssetPoseListOut(
+            generated_at=_utc_now(),
+            asset_id=normalized_id,
+            frame_id=normalized_frame,
+            total=total,
+            limit=limit,
+            offset=offset,
+            poses=[_asset_pose_out(row) for row in rows],
+        )
+    @app.get(
         "/v1/assets/{asset_id}/digital-twin",
         response_model=AssetDigitalTwinOut,
         dependencies=[Depends(require_api_key)],
