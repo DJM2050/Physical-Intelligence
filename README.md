@@ -98,6 +98,7 @@ bari-pi
 | `GET /v1/sites/{site_id}/spatial-scene` | Bounded site inventory using the latest persisted device pose when available, otherwise the registration pose; frame-aware and read-only |
 | `POST /v1/device-poses` | Append device-authenticated, canonical asset pose telemetry with source timestamp, coordinate frame and normalized quaternion |
 | `GET /v1/assets/{asset_id}/pose-history` | Read bounded chronological pose history with optional frame and time-window filters; no frame transforms |
+| `GET /v1/assets/{asset_id}/pose-quality` | Summarize bounded sampling intervals, same-frame movement speed, quaternion angular rate, quality coverage and frame transitions; descriptive only |
 | `GET /v1/assets/{asset_id}/anomalies` | Robust per-metric median/MAD or IQR deviation screening against a prior historical baseline; bounded, read-only and fail-closed when baseline is insufficient |
 | `GET /console` | Local read-only asset intelligence web console; API key is entered by operator and retained only in page memory |
 | `PATCH /v1/assets/{asset_id}` | Update descriptive fields and same-site hierarchy; identity fields are immutable |
@@ -139,6 +140,12 @@ These are statistical review signals, not calibrated alarms, diagnoses, predicti
 Historical twin state is available from `GET /v1/twin/history`. It re-evaluates each stored observation using the same deterministic domain rules and returns the sequence in observation-time order. Queries require timezone-aware boundaries, are limited to 31 days and at most 500 returned states, and report truncation. This is a historical projection, not a persisted state-event ledger or a calibrated operational alarm history.
 
 See [ANALYTICS.md](ANALYTICS.md) for query examples, statistics, bounds and interpretation guidance.
+
+## Pose telemetry quality review
+
+The authenticated `GET /v1/assets/{asset_id}/pose-quality` endpoint summarizes a bounded source-time window of persisted device poses. It reports sample coverage, frame distribution and transitions, positive sampling intervals, same-frame translational speed, quaternion angular-rate estimates, quality coverage and optional speed-threshold counts. It does not calculate metrics across frame changes or non-positive time intervals. The query is capped at 5,000 rows per request.
+
+These results are descriptive consistency checks, not localization accuracy, drift estimates, calibrated anomaly alarms, collision risk or safety evidence. They depend on the device's declared frame, source timestamps, sensor calibration and trustworthiness. A high speed or angular rate is not automatically a fault; operating context and a validated motion model are required.
 
 ## Site spatial scene and coordinate-frame contract
 
