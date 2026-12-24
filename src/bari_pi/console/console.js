@@ -547,7 +547,16 @@
       const item = document.createElement("div"); item.className = "spatial-asset-item";
       const details = document.createElement("div");
       const name = document.createElement("strong"); name.textContent = asset.name;
-      const meta = document.createElement("small"); meta.textContent = asset.asset_tag + " · " + asset.placement_status + (asset.declared_frame_id ? " · " + asset.declared_frame_id : "");
+      const meta = document.createElement("small");
+      const poseQuality = asset.pose_quality === null || asset.pose_quality === undefined
+        ? ""
+        : " · quality " + Number(asset.pose_quality).toFixed(2);
+      const poseTime = asset.pose_observed_at
+        ? " · " + new Date(asset.pose_observed_at).toLocaleTimeString()
+        : "";
+      meta.textContent = asset.asset_tag + " · " + asset.placement_status +
+        (asset.declared_frame_id ? " · " + asset.declared_frame_id : "") +
+        " · " + asset.pose_source + poseQuality + poseTime;
       details.append(name, meta);
       const state = document.createElement("span"); state.className = "spatial-placement " + asset.placement_status; state.textContent = asset.placement_status.replace("_", " ");
       const inspect = document.createElement("button");
