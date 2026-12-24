@@ -1179,7 +1179,7 @@ def create_app(
 
     app = FastAPI(
         title="BARI Physical Intelligence API",
-        version="0.21.0",
+        version="0.22.0",
         description="Governed observation, decision and simulation API. No physical actuation.",
     )
     app.state.engine = engine
