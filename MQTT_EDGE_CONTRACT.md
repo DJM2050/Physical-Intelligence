@@ -36,7 +36,7 @@ The `domain` and `source_id` in the payload must exactly match the topic. Wildca
 
 Required fields: `schema_version`, `event_id`, `domain`, `source_id`, `metric`, `value`, `unit`, `observed_at`.
 
-Optional field: `quality` (defaults to 1.0 and must be within 0..1).
+Optional fields: `quality` (defaults to 1.0 and must be within 0..1) and `asset_id` (canonical BARI asset UUID). `asset_id` is required when the HTTPS sink uses `BARI_PI_DEVICE_TOKEN`.
 
 Unknown fields, non-finite numbers, naive timestamps, invalid units/identifiers, oversized messages and topic/payload mismatches are rejected. The event is converted into the shared typed `Observation` contract before it reaches the sink.
 
@@ -50,7 +50,7 @@ outbox = DurableObservationOutbox("/var/lib/bari-pi/edge-outbox.sqlite")
 gateway = MQTTObservationGateway(outbox.enqueue)
 sink = HttpObservationSink(
     base_url="https://bari-pi-api.example.internal",
-    api_key=load_secret("BARI_PI_API_KEY"),
+    device_token=load_secret("BARI_PI_DEVICE_TOKEN"),
 )
 
 def on_message(client, userdata, message):
@@ -84,10 +84,10 @@ The callback example shows only the parsing/outbox hand-off. The actual Paho imp
 3. Credential and certificate rotation, revocation and inventory ownership.
 4. Network segmentation between device/OT networks, gateway and platform services.
 5. Explicit QoS, retry, rate and payload-size limits; reject retained command topics.
-6. HTTPS between gateway and BARI PI API. The API key is transmitted in the `X-API-Key` header, not the payload or URL.
+6. HTTPS between gateway and BARI PI API. The legacy API key is transmitted in `X-API-Key`; per-device mode uses `X-Device-Token` and `POST /v1/device-observations`. Credentials are never placed in the payload or URL.
 7. Structured audit of connection identity, delivery outcome and rejection reason, with sensitive payload data minimized.
 
-The current sink requires HTTPS except for loopback development. The API key remains a shared prototype credential; replace it with per-workload identity and scoped authorization before production.
+The current sink requires HTTPS except for loopback development. Prefer the one-asset `BARI_PI_DEVICE_TOKEN` mode for edge gateways and use canonical `asset_id` values in their payloads. The administrative API-key mode remains a shared broad-scope compatibility option, not enterprise IAM or production site RBAC.
 
 ## Implementation status
 
