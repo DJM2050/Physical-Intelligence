@@ -202,6 +202,8 @@ class SpatialSceneAssetOut(BaseModel):
     declared_frame_id: str | None
     spatial_pose: SpatialPoseOut | None
     spatial_geometry: SpatialGeometryOut | None
+    pose_source: Literal["telemetry", "asset_location", "none"]
+    pose_observed_at: datetime | None
 
 
 class SpatialSceneOut(BaseModel):
@@ -1143,7 +1145,7 @@ def create_app(
 
     app = FastAPI(
         title="BARI Physical Intelligence API",
-        version="0.18.0",
+        version="0.19.0",
         description="Governed observation, decision and simulation API. No physical actuation.",
     )
     app.state.engine = engine
