@@ -1428,12 +1428,35 @@ def create_app(
             .limit(limit)
         ))
 
+        latest_pose_by_asset: dict[str, AssetPoseSampleRow] = {}
+        asset_ids = [row.asset_id for row in rows]
+        if asset_ids:
+            ranked_poses = select(
+                AssetPoseSampleRow.event_id.label("event_id"),
+                func.row_number().over(
+                    partition_by=AssetPoseSampleRow.asset_id,
+                    order_by=(
+                        AssetPoseSampleRow.observed_at.desc(),
+                        AssetPoseSampleRow.event_id.desc(),
+                    ),
+                ).label("pose_rank"),
+            ).where(AssetPoseSampleRow.asset_id.in_(asset_ids)).subquery()
+            latest_rows = list(session.scalars(
+                select(AssetPoseSampleRow).where(
+                    AssetPoseSampleRow.event_id.in_(
+                        select(ranked_poses.c.event_id).where(ranked_poses.c.pose_rank == 1)
+                    )
+                )
+            ))
+            latest_pose_by_asset = {sample.asset_id: sample for sample in latest_rows}
         assets: list[SpatialSceneAssetOut] = []
         counts = {"placed": 0, "unplaced": 0, "different_frame": 0, "invalid": 0}
         for row in rows:
             pose = None
             geometry = None
             declared_frame_id = None
+            pose_source = "none"
+            pose_observed_at = None
             try:
                 location = json.loads(row.location_json)
                 if not isinstance(location, dict):
@@ -1445,9 +1468,29 @@ def create_app(
                     if parsed_geometry is not None
                     else None
                 )
-                if parsed_pose is None:
+                latest_pose = latest_pose_by_asset.get(row.asset_id)
+                if latest_pose is not None:
+                    pose_source = "telemetry"
+                    pose_observed_at = datetime.fromisoformat(latest_pose.observed_at)
+                    declared_frame_id = latest_pose.frame_id
+                    if latest_pose.frame_id == normalized_frame:
+                        placement_status = "placed"
+                        pose = SpatialPoseOut(
+                            frame_id=latest_pose.frame_id,
+                            position=SpatialPositionOut(
+                                x=latest_pose.position_x, y=latest_pose.position_y, z=latest_pose.position_z,
+                            ),
+                            orientation=SpatialOrientationOut(
+                                x=latest_pose.orientation_x, y=latest_pose.orientation_y,
+                                z=latest_pose.orientation_z, w=latest_pose.orientation_w,
+                            ),
+                        )
+                    else:
+                        placement_status = "different_frame"
+                elif parsed_pose is None:
                     placement_status = "unplaced"
                 else:
+                    pose_source = "asset_location"
                     declared_frame_id = parsed_pose.frame_id
                     if parsed_pose.frame_id == normalized_frame:
                         placement_status = "placed"
@@ -1461,6 +1504,8 @@ def create_app(
                         placement_status = "different_frame"
             except (TypeError, ValueError):
                 placement_status = "invalid"
+                pose_source = "none"
+                pose_observed_at = None
 
             counts[placement_status] += 1
             assets.append(SpatialSceneAssetOut(
@@ -1476,6 +1521,8 @@ def create_app(
                 declared_frame_id=declared_frame_id,
                 spatial_pose=pose,
                 spatial_geometry=geometry,
+                pose_source=pose_source,
+                pose_observed_at=pose_observed_at,
             ))
 
         return SpatialSceneOut(
