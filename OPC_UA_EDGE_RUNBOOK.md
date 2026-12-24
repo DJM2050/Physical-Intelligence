@@ -2,7 +2,7 @@
 
 ## Scope and trust boundary
 
-The optional BARI PI OPC UA collector reads only an explicit allowlist of OPC UA Variable NodeIds. It does not browse the server address space, call server methods, write node values, change configuration, acknowledge alarms or issue commands. It converts numeric values into the shared BARI observation contract, validates the server's source timestamp and engineering range, commits observations to the local SQLite outbox, then forwards them through the existing authenticated HTTPS observation API.
+The optional BARI PI OPC UA collector reads only an explicit allowlist of OPC UA Variable NodeIds. It does not browse the server address space, call server methods, write node values, change configuration, acknowledge alarms or issue commands. It converts numeric values into the shared BARI observation contract, validates the server's source timestamp and engineering range, commits observations to the local SQLite outbox, then forwards them through the authenticated HTTPS observation API using either the legacy management API key or a per-device scoped token.
 
 The collector configures the client application's URI explicitly before setting the secure channel. The client certificate must include this exact URI in its URI SAN and the local hostname in its DNS SAN; the target server certificate must match the configured endpoint and be pinned through the trusted-server-certificate field. The OPC UA client library validates application-certificate identity when loading the secure channel. See the upstream [encrypted client example](https://github.com/FreeOpcUa/opcua-asyncio/blob/master/examples/client-with-encryption.py) and [client certificate implementation](https://github.com/FreeOpcUa/opcua-asyncio/blob/master/asyncua/client/client.py).
 
@@ -81,9 +81,16 @@ Copy `deploy/systemd/bari-pi-edge-opcua.env.example` to `/etc/bari-pi/bari-pi-ed
 | `BARI_PI_OPCUA_FLUSH_BATCH_SIZE` | HTTPS delivery batch, 1–10 |
 | `BARI_PI_OPCUA_FLUSH_MAX_ATTEMPTS` | Bounded retry attempts, 1–20 |
 | `BARI_PI_API_BASE_URL` | BARI PI HTTPS API origin |
-| `BARI_PI_API_KEY` | API key loaded from approved secret management |
+| `BARI_PI_API_KEY` | One of two | Shared administrative API key; use only when authorized for the gateway scope |
+| `BARI_PI_DEVICE_TOKEN` | One of two | Asset-scoped device token; configure exactly one of this variable or `BARI_PI_API_KEY` |
 
 On POSIX hosts, the collector enforces owner-only permissions for the client private key: group/other permission bits must all be unset (`0600` or stricter). Provision the key so the dedicated service account owns it, for example `sudo install -m 0600 -o bari-pi-edge-opcua -g bari-pi-edge-opcua /approved/path/client-key.pem /etc/bari-pi/certs/opcua-client-key.pem`. Protect the environment file using root ownership and mode `0600`. Use the host's secret-management process and filesystem encryption where required. Do not place credentials in the node mapping JSON or source control. The outbox uses SQLite WAL and FULL synchronous commits, but it has no byte-level disk quota or cryptographic encryption; apply host controls and retention policies.
+
+## Per-device API identity
+
+The edge sink supports mutually exclusive authentication modes. With `BARI_PI_API_KEY`, observations are sent to `POST /v1/observations`. With `BARI_PI_DEVICE_TOKEN`, observations are sent to `POST /v1/device-observations` using `X-Device-Token`.
+
+When device-token mode is selected, every node mapping must include the canonical `asset_id` associated with the credential. Its `domain` and `source_id` must match the registered asset's domain and asset tag. The sink rejects unlinked observations in device-token mode. Use one credential per asset/gateway scope and protect it in the host secret manager. The API key mode remains available for backward compatibility but grants broader ingestion access.
 
 ## Hardened systemd reference deployment
 
