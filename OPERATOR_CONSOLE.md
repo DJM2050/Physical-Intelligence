@@ -12,6 +12,11 @@ The local operator console is a read-only browser interface for the canonical as
 - Change the digital-twin lookback and stale-age display parameters.
 - Refresh or disconnect the session.
 
+## Spatial asset scene
+
+The console also exposes a read-only site spatial scene viewer. Enter a site ID and a declared coordinate frame (for example site-map) to call the authenticated site spatial-scene endpoint. The browser draws a dependency-free isometric canvas projection for assets whose declared pose frame exactly matches the selected frame. It lists unplaced assets, assets in other frames and invalid legacy pose data separately; those assets are not projected into the requested frame.
+
+The visualization uses the stored absolute XYZ position and orientation metadata. It is not a surveyed floor plan, mesh renderer, transform-tree engine, SLAM/localization view or live robot position display. No frame conversion is inferred from asset parentage. The API key stays in page memory and all spatial data remains behind the existing authenticated same-origin API.
 The console does not create, update, retire, acknowledge or control assets, sensors, robots, telecom equipment or facilities. Statistical deviations shown in the console are investigation candidates, not trained predictions, fault diagnoses or safety alarms. All data requests use `GET` API operations. Related asset views use the existing children, lifecycle-history, asset-observation and robust anomaly endpoints; they are read-only and bounded.
 
 ## Open
@@ -44,4 +49,4 @@ No displayed state is a calibrated operational alarm, proof of equipment health,
 
 ## Packaging and verification
 
-The HTML, CSS and JavaScript live under `src/bari_pi/console/` and are included in built wheels via package-data configuration. The API mounts the assets at `/console/assets` and serves the page at `/console`. Automated tests verify the response security headers, local assets, absence of browser credential persistence, and that API data endpoints still reject unauthenticated requests.
+The HTML, CSS and JavaScript live under `src/bari_pi/console/` and are included in built wheels via package-data configuration. The API mounts the assets at `/console/assets` and serves the page at `/console`. Automated tests verify the response security headers, local assets, absence of browser credential persistence, spatial viewer selectors and that API data endpoints still reject unauthenticated requests.
