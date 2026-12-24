@@ -161,6 +161,29 @@
       </section>
     </section>
 
+    <section class="panel spatial-panel" aria-labelledby="spatial-heading">
+      <div class="panel-heading">
+        <div><p class="eyebrow">SITE COORDINATE FRAME</p><h2 id="spatial-heading">Spatial asset scene</h2></div>
+        <span id="spatial-status" class="status-pill">No scene loaded</span>
+      </div>
+      <p class="muted spatial-intro">Read-only isometric view of assets whose declared pose matches the selected site frame. Other frames are listed but never transformed or merged.</p>
+      <div class="detail-controls spatial-controls">
+        <label for="spatial-site">Site ID</label>
+        <input id="spatial-site" type="text" maxlength="128" placeholder="site-01" disabled>
+        <label for="spatial-frame">Coordinate frame</label>
+        <input id="spatial-frame" type="text" maxlength="128" value="site-map" disabled>
+        <button type="button" id="spatial-refresh-button" class="button-secondary" disabled>Load scene</button>
+      </div>
+      <div id="spatial-summary" class="spatial-summary" aria-live="polite">Connect to load spatial assets.</div>
+      <div class="spatial-viewport">
+        <canvas id="spatial-canvas" width="1200" height="560" role="img" aria-label="Isometric projection of placed site assets"></canvas>
+      </div>
+      <div id="spatial-assets" class="spatial-assets" aria-live="polite">
+        <p class="empty-state">No site scene loaded.</p>
+      </div>
+      <p class="table-foot">Visualization is a projection of absolute XYZ poses in one declared frame. It is not a surveyed map, localization result, transform tree or safety display.</p>
+    </section>
+
     <section class="notice">
       <strong>Operational boundary</strong>
       <span>This console is read-only. Risk rules are illustrative, stale status is based on source timestamps, and no displayed value is a safety-rated alarm. Do not use it to authorize or control physical equipment.</span>
