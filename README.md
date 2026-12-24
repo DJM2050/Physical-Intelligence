@@ -218,6 +218,10 @@ See [MQTT_EDGE_CONTRACT.md](MQTT_EDGE_CONTRACT.md) for the topic schema, [EDGE_M
 - Simulation outputs and model detections are not proof of safe condition or operational readiness.
 - Use synthetic/reference data only. Do not submit customer, employee, site-security or production telemetry to this lab.
 
+## ROS 2 / Nav2 workspace
+
+The standalone repository includes the `ros2_ws/` package and its simulation operations scripts under `scripts/`. Build the workspace with `bash scripts/build_ros2_nav2_workspace.sh`, run the read-only preflight with `bash scripts/preflight_bari_pi_nav2_simulation.sh`, and use `bash scripts/launch_bari_nav2_simulation.sh` only in an isolated ROS 2 simulation environment. These scripts require explicit simulation configuration and a dedicated ROS domain; they are not hardware safety interlocks. See [ROS2_NAV2_SIMULATION.md](ROS2_NAV2_SIMULATION.md).
+
 ## Documentation
 
 - [Canonical asset registry](ASSET_REGISTRY.md)
