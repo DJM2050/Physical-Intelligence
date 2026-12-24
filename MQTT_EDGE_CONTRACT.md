@@ -62,7 +62,7 @@ def on_message(client, userdata, message):
 report = outbox.flush(sink, batch_size=10)
 ```
 
-The callback example shows only the parsing/outbox hand-off. The actual Paho implementation is started with `bari-pi-edge-mqtt` after configuring TLS and credentials. See [EDGE_MQTT_RUNBOOK.md](EDGE_MQTT_RUNBOOK.md) for the complete service and manual-ACK behavior.
+The callback example shows only the parsing/outbox hand-off. The actual Paho implementation is started with `bari-pi-edge-mqtt` after configuring TLS and credentials. The default subscription is `bari/v1/observations/+/+`; configure `BARI_PI_MQTT_TOPIC_FILTER` to narrow ingestion. Device-token mode requires an exact domain/source filter and rejects wildcards. See [EDGE_MQTT_RUNBOOK.md](EDGE_MQTT_RUNBOOK.md) for the complete service and manual-ACK behavior.
 
 ## Delivery and duplicate handling
 
