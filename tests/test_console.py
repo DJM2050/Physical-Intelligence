@@ -69,7 +69,7 @@ class OperatorConsoleSecurityTests(unittest.TestCase):
         self.assertIn("platform-flow", html_ids)
         self.assertIn("platform-flow-title", html)
         self.assertIn("prefers-reduced-motion", stylesheet)
-        self.assertIn("@keyframes flow-dash", stylesheet.text)
+        self.assertIn("@keyframes flow-dash", stylesheet)
         self.assertIn("signal-to-evidence", html.lower())
         self.assertIn("spatial-canvas", html_ids)
         self.assertIn("spatial-site", html_ids)
